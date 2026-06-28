@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Insception — Intelligent Hypoglycaemia Prediction &amp; Digital Twin AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Mono:wght@300;400;500&family=Cormorant+Garamond:wght@700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root {
+  --ink:#030712; --deep:#050b17; --surface:#080f1e; --card:#0c1525; --card2:#101c30;
+  --rim:rgba(56,189,248,0.10); --rim2:rgba(56,189,248,0.22); --rim3:rgba(56,189,248,0.45);
+  --sky:#38bdf8; --mint:#34d399; --rose:#f43f5e; --amber:#f59e0b; --violet:#a78bfa;
+  --t1:#e2eeff; --t2:#6b8db5; --t3:#2d4a6d;
+  --safe:#34d399; --watch:#fbbf24; --moderate:#f97316; --high:#f43f5e; --critical:#dc2626;
+  --f:'Syne',sans-serif; --fm:'DM Mono',monospace; --fd:'Cormorant Garamond',serif;
+}
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:var(--f);background:var(--ink);color:var(--t1);min-height:100vh;overflow-x:hidden;cursor:none;}
+
+/* ── CURSOR ── */
+#cur{position:fixed;width:10px;height:10px;background:var(--sky);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);box-shadow:0 0 16px var(--sky),0 0 32px rgba(56,189,248,.4);mix-blend-mode:screen;transition:width .15s,height .15s,background .2s;}
+#cur-r{position:fixed;width:36px;height:36px;border:1.5px solid rgba(56,189,248,.4);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:left .08s ease,top .08s ease,width .3s,height .3s;}
+body:has(button:hover) #cur,body:has(a:hover) #cur{width:22px;height:22px;background:var(--mint);}
+body:has(button:hover) #cur-r,body:has(a:hover) #cur-r{width:54px;height:54px;border-color:rgba(52,211,153,.4);}
+
+/* ── 3D CANVAS BG ── */
+#bg-canvas{position:fixed;inset:0;z-index:0;pointer-events:none;}
+#noise-overlay{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:.25;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E");}
+#grid-overlay{position:fixed;inset:0;z-index:1;pointer-events:none;
+  background-image:linear-gradient(rgba(56,189,248,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.03) 1px,transparent 1px);
+  background-size:60px 60px;}
+#scanline{position:fixed;inset:0;z-index:1;pointer-events:none;animation:scanr 12s linear infinite;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(56,189,248,.008) 3px,rgba(56,189,248,.008) 4px);}
+@keyframes scanr{from{background-position:0 0}to{background-position:0 -300px}}
+
+/* ── CONNECT SCREEN ── */
+#connect-screen{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse 80% 80% at 50% 0%,rgba(56,189,248,.06),transparent 65%),var(--ink);}
+.cs-wrap{position:relative;display:grid;grid-template-columns:1fr 1fr;width:min(1000px,96vw);
+  background:rgba(5,11,23,.97);border:1px solid var(--rim2);border-radius:4px;overflow:hidden;
+  box-shadow:0 0 0 1px rgba(56,189,248,.05),0 80px 160px rgba(0,0,0,.8),0 0 100px rgba(56,189,248,.06);
+  animation:fadeUp .8s cubic-bezier(.16,1,.3,1);}
+@keyframes fadeUp{from{opacity:0;transform:translateY(30px) scale(.96)}to{opacity:1;transform:none}}
+.cs-left{background:linear-gradient(135deg,rgba(56,189,248,.04) 0%,rgba(52,211,153,.02) 100%);
+  border-right:1px solid var(--rim);padding:60px 48px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:0;position:relative;overflow:hidden;min-height:580px;}
+#hero-cv{width:100%;height:280px;display:block;}
+.cs-title{font-family:var(--fd);font-size:clamp(38px,4.5vw,56px);font-weight:800;line-height:1;text-align:center;
+  margin-top:20px;letter-spacing:-1px;
+  background:linear-gradient(135deg,#fff 0%,var(--sky) 50%,var(--mint) 100%);background-size:200%;
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:gradShift 4s ease-in-out infinite;}
+@keyframes gradShift{0%,100%{background-position:0%}50%{background-position:100%}}
+.cs-sub{font-family:var(--fm);font-size:10px;letter-spacing:4px;text-transform:uppercase;color:var(--t2);margin-top:10px;text-align:center;}
+.cs-tags{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:16px;}
+.cs-tag{padding:4px 12px;border:1px solid var(--rim2);border-radius:100px;font-family:var(--fm);font-size:9px;letter-spacing:1px;color:var(--sky);background:rgba(56,189,248,.05);}
+.orb{position:absolute;border-radius:50%;pointer-events:none;}
+.orb1{width:200px;height:200px;bottom:-80px;left:-80px;background:radial-gradient(circle,rgba(56,189,248,.07),transparent 70%);}
+.orb2{width:120px;height:120px;top:-40px;right:-40px;background:radial-gradient(circle,rgba(52,211,153,.09),transparent 70%);}
+
+.cs-right{padding:60px 52px;display:flex;flex-direction:column;justify-content:center;}
+.cs-badge{display:inline-flex;align-items:center;gap:8px;width:fit-content;padding:6px 14px;border:1px solid var(--rim2);
+  border-radius:100px;font-family:var(--fm);font-size:10px;letter-spacing:2px;color:var(--sky);
+  background:rgba(56,189,248,.05);margin-bottom:28px;}
+.cs-bdot{width:6px;height:6px;border-radius:50%;background:var(--sky);animation:blink 2s infinite;}
+@keyframes blink{0%,100%{opacity:1;box-shadow:0 0 8px var(--sky)}50%{opacity:.3;box-shadow:none}}
+.cs-brand{font-family:var(--fd);font-size:clamp(36px,4vw,48px);font-weight:800;letter-spacing:-1px;margin-bottom:6px;}
+.cs-brand span{color:var(--sky);}
+.cs-tagline{font-size:13px;color:var(--t2);line-height:1.8;margin-bottom:36px;max-width:340px;}
+.fl{display:block;font-family:var(--fm);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--t3);margin-bottom:7px;}
+.fi{width:100%;background:rgba(3,7,18,.8);border:1px solid var(--rim);border-radius:4px;
+  padding:14px 16px;color:var(--t1);font-family:var(--fm);font-size:13px;outline:none;transition:all .2s;margin-bottom:10px;}
+.fi:focus{border-color:var(--sky);box-shadow:0 0 0 3px rgba(56,189,248,.1);}
+.err{background:rgba(220,38,38,.08);border:1px solid rgba(220,38,38,.25);border-radius:4px;padding:12px 14px;font-size:12px;color:#fca5a5;margin-bottom:14px;font-family:var(--fm);display:none;line-height:1.6;}
+.btn-c{width:100%;padding:16px;background:linear-gradient(135deg,rgba(56,189,248,.18),rgba(52,211,153,.12));
+  border:1px solid var(--sky);border-radius:4px;color:var(--sky);font-family:var(--f);font-size:15px;font-weight:700;
+  letter-spacing:3px;cursor:pointer;transition:all .3s;text-transform:uppercase;position:relative;overflow:hidden;margin-top:4px;}
+.btn-c::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(56,189,248,.25),rgba(52,211,153,.15));opacity:0;transition:opacity .3s;}
+.btn-c:hover::before{opacity:1;}
+.btn-c:hover{box-shadow:0 0 30px rgba(56,189,248,.3),0 8px 24px rgba(0,0,0,.4);transform:translateY(-2px);}
+.btn-c:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+.howto{margin-top:22px;padding:16px;background:rgba(3,7,18,.6);border:1px solid var(--rim);border-radius:4px;}
+.ht-title{font-family:var(--fm);font-size:10px;letter-spacing:2px;color:var(--sky);margin-bottom:10px;}
+.code{font-family:var(--fm);font-size:11px;color:var(--t2);line-height:2.2;}
+.cmd{color:#86efac;}.url{color:var(--sky);}
+
+/* ── LOADING ── */
+#loading{position:fixed;inset:0;z-index:500;background:rgba(3,7,18,.97);backdrop-filter:blur(20px);
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;}
+#agent-cv{width:260px;height:260px;}
+.ld-title{font-family:var(--fd);font-size:36px;font-weight:800;color:var(--sky);}
+.ld-sub{font-family:var(--fm);font-size:11px;color:var(--t2);letter-spacing:3px;}
+.asteps{display:flex;flex-direction:column;gap:10px;margin-top:4px;}
+.ast{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--t3);font-family:var(--fm);transition:color .3s;}
+.ast.active{color:var(--sky);text-shadow:0 0 12px rgba(56,189,248,.5);}
+.ast.done{color:var(--mint);}
+.adot{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0;}
+
+/* ── APP SHELL ── */
+#app{display:none;min-height:100vh;position:relative;z-index:10;}
+
+/* TOPBAR */
+.topbar{position:sticky;top:0;z-index:200;background:rgba(3,7,18,.96);backdrop-filter:blur(32px) saturate(1.8);
+  border-bottom:1px solid var(--rim);padding:0 28px;height:64px;display:flex;align-items:center;justify-content:space-between;}
+.tb-l{display:flex;align-items:center;gap:14px;}
+.tb-logo{width:38px;height:38px;border-radius:6px;background:linear-gradient(135deg,rgba(56,189,248,.2),rgba(52,211,153,.12));
+  border:1px solid var(--rim2);display:flex;align-items:center;justify-content:center;font-size:18px;}
+.tb-brand{font-family:var(--fd);font-size:21px;font-weight:800;letter-spacing:-.5px;}
+.tb-brand em{color:var(--sky);font-style:normal;}
+.tb-pill{font-family:var(--fm);font-size:10px;letter-spacing:1.5px;color:var(--sky);
+  background:rgba(56,189,248,.08);border:1px solid var(--rim2);border-radius:100px;padding:3px 10px;}
+.breadcrumb{display:flex;align-items:center;gap:6px;font-family:var(--fm);font-size:11px;color:var(--t3);margin-left:14px;}
+.bc-sep{color:var(--t3);}
+.bc-current{color:var(--sky);}
+.tb-r{display:flex;align-items:center;gap:10px;}
+.live-pill{display:flex;align-items:center;gap:7px;padding:6px 14px;border:1px solid rgba(52,211,153,.25);border-radius:100px;
+  font-size:11px;font-weight:700;letter-spacing:1px;color:var(--mint);background:rgba(52,211,153,.06);font-family:var(--fm);}
+.ldot{width:6px;height:6px;border-radius:50%;background:var(--mint);animation:blink 2s infinite;}
+.icon-btn{width:36px;height:36px;border-radius:6px;background:transparent;border:1px solid var(--rim);
+  display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .2s;font-size:16px;color:var(--t2);}
+.icon-btn:hover{border-color:var(--rim2);color:var(--sky);}
+.dis-btn{background:transparent;border:1px solid var(--rim);border-radius:4px;padding:6px 14px;color:var(--t2);
+  font-family:var(--f);font-size:12px;cursor:pointer;transition:all .2s;letter-spacing:.5px;}
+.dis-btn:hover{border-color:rgba(244,63,94,.4);color:#fda4af;}
+
+/* ── VIEWS ── */
+.view{display:none;}
+.view.active{display:block;}
+
+/* ── DASHBOARD ── */
+#view-dash{display:none;padding:28px;gap:20px;}
+#view-dash.active{display:grid;grid-template-columns:1fr 1fr 1fr;}
+.dash-header{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;}
+.dash-title{font-family:var(--fd);font-size:30px;font-weight:800;letter-spacing:-.5px;}
+.dash-subtitle{font-size:13px;color:var(--t2);margin-top:2px;}
+
+/* Stat strip */
+.stat-strip{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,1fr);gap:14px;}
+.stat-tile{background:var(--card);border:1px solid var(--rim);border-radius:10px;padding:20px;
+  position:relative;overflow:hidden;cursor:pointer;transition:all .3s;}
+.stat-tile::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--st-c,var(--sky));box-shadow:0 0 14px var(--st-c,var(--sky));opacity:.7;}
+.stat-tile:hover{border-color:var(--rim2);transform:translateY(-4px);box-shadow:0 16px 40px rgba(0,0,0,.5);}
+.st-icon{font-size:22px;margin-bottom:12px;}
+.st-val{font-family:var(--fd);font-size:32px;font-weight:800;margin-bottom:2px;}
+.st-unit{font-family:var(--fm);font-size:11px;color:var(--t3);margin-left:3px;}
+.st-lbl{font-size:12px;color:var(--t2);font-family:var(--fm);letter-spacing:.5px;}
+.st-trend{position:absolute;top:16px;right:16px;font-family:var(--fm);font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(255,255,255,.04);color:var(--t3);}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--rim);border-radius:10px;padding:24px;}
+.card.span2{grid-column:span 2;}
+.card.span3{grid-column:span 3;}
+.ct{font-family:var(--fm);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--t3);margin-bottom:16px;display:flex;align-items:center;gap:8px;}
+.ct::before{content:'';width:8px;height:8px;border-radius:2px;background:var(--sky);opacity:.6;flex-shrink:0;}
+
+/* Patient table */
+.pt-table{width:100%;border-collapse:collapse;}
+.pt-table th{font-family:var(--fm);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--t3);text-align:left;padding:0 12px 12px;border-bottom:1px solid var(--rim);}
+.pt-table td{padding:14px 12px;border-bottom:1px solid rgba(255,255,255,.03);font-size:13px;vertical-align:middle;}
+.pt-table tr:last-child td{border-bottom:none;}
+.pt-table tr:hover td{background:rgba(56,189,248,.03);}
+.pt-row-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:4px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;border:1px solid var(--rim);background:transparent;color:var(--sky);}
+.pt-row-btn:hover{background:rgba(56,189,248,.1);border-color:var(--rim2);}
+.rbadge{display:inline-flex;padding:3px 10px;border-radius:100px;font-family:var(--fm);font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;}
+.bg-safe{background:rgba(52,211,153,.1);color:var(--safe);}
+.bg-watch{background:rgba(251,191,36,.1);color:var(--watch);}
+.bg-mod{background:rgba(249,115,22,.1);color:var(--moderate);}
+.bg-high{background:rgba(244,63,94,.1);color:var(--high);}
+.bg-crit{background:rgba(220,38,38,.1);color:var(--critical);}
+
+/* Quick actions */
+.quick-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.qa-btn{padding:16px;border-radius:8px;border:1px solid var(--rim);background:rgba(255,255,255,.02);cursor:pointer;transition:all .2s;text-align:left;display:flex;flex-direction:column;gap:6px;}
+.qa-btn:hover{border-color:var(--rim2);background:rgba(56,189,248,.05);}
+.qa-icon{font-size:22px;}
+.qa-title{font-size:13px;font-weight:700;}
+.qa-desc{font-size:11px;color:var(--t2);}
+
+/* Reminders */
+.reminder-board{display:flex;flex-direction:column;gap:10px;}
+.rem-item{display:flex;align-items:center;gap:12px;padding:12px 14px;background:rgba(255,255,255,.02);border:1px solid var(--rim);border-radius:8px;transition:all .2s;position:relative;overflow:hidden;}
+.rem-item::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--rem-c,var(--sky));}
+.rem-item.active-rem{border-color:var(--rem-c,var(--sky));animation:remPulse 2s infinite;}
+@keyframes remPulse{0%,100%{box-shadow:0 0 0 0 rgba(56,189,248,0)}50%{box-shadow:0 0 0 4px rgba(56,189,248,.08)}}
+.rem-ico{font-size:18px;flex-shrink:0;}
+.rem-text{flex:1;}
+.rem-title{font-size:13px;font-weight:600;}
+.rem-time{font-family:var(--fm);font-size:11px;color:var(--t2);margin-top:2px;}
+.rem-dismiss{width:28px;height:28px;border-radius:4px;border:1px solid var(--rim);background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--t3);font-size:14px;transition:all .2s;flex-shrink:0;}
+.rem-dismiss:hover{border-color:rgba(244,63,94,.4);color:#fda4af;}
+
+/* ── ANALYSIS VIEW ── */
+#view-analysis{display:none;grid-template-columns:340px 1fr;min-height:calc(100vh - 64px);}
+#view-analysis.active{display:grid;}
+.back-btn{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;border:1px solid var(--rim);border-radius:6px;background:rgba(255,255,255,.03);color:var(--t2);font-size:13px;cursor:pointer;transition:all .25s;font-family:var(--f);font-weight:600;letter-spacing:.3px;}
+.back-btn::before{content:'←';font-size:16px;transition:transform .25s;}
+.back-btn:hover{border-color:var(--rim2);color:var(--sky);background:rgba(56,189,248,.07);}
+.back-btn:hover::before{transform:translateX(-3px);}
+.lpanel{border-right:1px solid var(--rim);background:rgba(5,11,23,.9);overflow-y:auto;height:calc(100vh - 64px);position:sticky;top:64px;scrollbar-width:thin;scrollbar-color:var(--rim) transparent;}
+.psec{padding:20px 22px;border-bottom:1px solid var(--rim);}
+.shead{font-family:var(--fm);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--t3);margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.shead::before{content:'';width:8px;height:8px;border-radius:2px;background:var(--sky);opacity:.6;flex-shrink:0;}
+.igrp{margin-bottom:11px;}
+.ilbl{font-family:var(--fm);font-size:10px;letter-spacing:1px;color:var(--t2);margin-bottom:5px;display:flex;align-items:center;justify-content:space-between;}
+.utag{font-size:9px;color:var(--t3);background:rgba(255,255,255,.04);padding:2px 6px;border-radius:4px;}
+.di{width:100%;background:rgba(3,7,18,.9);border:1px solid var(--rim);border-radius:4px;padding:9px 12px;color:var(--t1);font-family:var(--fm);font-size:12px;outline:none;transition:all .2s;}
+.di:focus{border-color:rgba(56,189,248,.4);box-shadow:0 0 0 2px rgba(56,189,248,.08);}
+.ds{width:100%;background:rgba(3,7,18,.9);border:1px solid var(--rim);border-radius:4px;padding:9px 12px;color:var(--t1);font-family:var(--f);font-size:12px;outline:none;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%232d4a6d'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;}
+.irow{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.trow{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.03);}
+.tlbl{font-size:12px;color:var(--t2);}
+.tgl{position:relative;width:36px;height:20px;}
+.tgl input{display:none;}
+.ttrack{position:absolute;inset:0;background:rgba(255,255,255,.06);border-radius:10px;cursor:pointer;transition:background .25s;border:1px solid var(--rim);}
+.tgl input:checked+.ttrack{background:rgba(56,189,248,.3);border-color:var(--sky);}
+.ttrack::after{content:'';position:absolute;left:3px;top:3px;width:12px;height:12px;border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.34,1.56,.64,1);}
+.tgl input:checked+.ttrack::after{transform:translateX(16px);}
+
+.run-btn{width:100%;padding:14px;background:linear-gradient(135deg,rgba(56,189,248,.15),rgba(52,211,153,.1));border:1px solid var(--sky);border-radius:6px;color:var(--sky);font-family:var(--f);font-size:14px;font-weight:700;letter-spacing:3px;text-transform:uppercase;cursor:pointer;transition:all .3s;position:relative;overflow:hidden;margin-top:10px;}
+.run-btn::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(56,189,248,.2),rgba(52,211,153,.15));opacity:0;transition:opacity .3s;}
+.run-btn:hover::before{opacity:1;}
+.run-btn:hover{box-shadow:0 0 30px rgba(56,189,248,.25),0 8px 24px rgba(0,0,0,.4);transform:translateY(-1px);}
+.run-btn:disabled{opacity:.4;cursor:not-allowed;transform:none;}
+
+/* Right panel */
+.rpanel{overflow-y:auto;height:calc(100vh - 64px);padding:24px;scrollbar-width:thin;scrollbar-color:var(--rim) transparent;}
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:calc(100vh - 140px);gap:16px;color:var(--t3);}
+.es-icon{font-size:48px;opacity:.3;}
+.es-title{font-family:var(--fd);font-size:24px;color:var(--t2);}
+.es-sub{font-family:var(--fm);font-size:11px;letter-spacing:2px;}
+#results{display:none;}
+.res-header{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;}
+.res-ts{font-family:var(--fm);font-size:11px;color:var(--t2);}
+.res-chip{padding:4px 12px;background:rgba(56,189,248,.08);border:1px solid var(--rim2);border-radius:100px;font-family:var(--fm);font-size:10px;color:var(--sky);}
+#results-grid{display:flex;flex-direction:column;gap:16px;}
+
+/* Risk hero */
+.risk-hero{background:var(--card);border:1px solid var(--rim);border-radius:10px;padding:24px;position:relative;overflow:hidden;}
+.risk-hero::before{content:'';position:absolute;inset:0;background:radial-gradient(circle at 70% 50%,var(--hn,rgba(56,189,248,.08)) 0%,transparent 60%);}
+.rh-inner{display:flex;align-items:center;gap:24px;position:relative;}
+#gc-wrap{flex-shrink:0;}
+.crit-p{animation:critPulse 1s ease-in-out infinite;}
+@keyframes critPulse{0%,100%{filter:drop-shadow(0 0 8px rgba(220,38,38,.6))}50%{filter:drop-shadow(0 0 24px rgba(220,38,38,.9))}}
+.ri{flex:1;}
+.rbg{display:inline-flex;align-items:center;gap:6px;padding:4px 14px;border-radius:100px;font-family:var(--fm);font-size:9px;font-weight:700;letter-spacing:1.5px;margin-bottom:8px;}
+.badge{border:1px solid currentColor;}
+.rn{font-family:var(--fd);font-size:26px;font-weight:800;margin-bottom:6px;}
+.rs{font-size:12px;color:var(--t2);line-height:1.7;max-width:320px;}
+.rtags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.rtag{padding:3px 10px;border-radius:100px;font-size:10px;font-weight:700;display:inline-flex;align-items:center;gap:4px;}
+.rm{display:flex;gap:24px;margin-top:12px;}
+.rms{text-align:center;}
+.rms-v{font-family:var(--fd);font-size:26px;font-weight:800;}
+.rms-l{font-family:var(--fm);font-size:10px;color:var(--t3);letter-spacing:1px;margin-top:2px;}
+.alert-bar{background:rgba(220,38,38,.08);border:1px solid rgba(220,38,38,.25);border-radius:8px;padding:14px 18px;display:flex;align-items:center;gap:14px;font-family:var(--fm);font-size:12px;line-height:1.6;}
+
+/* KPI grid */
+.kpi-g{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;}
+.kc{background:var(--card);border:1px solid var(--rim);border-radius:8px;padding:14px;position:relative;overflow:hidden;transition:all .3s;}
+.kc::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--cc,var(--sky));opacity:.5;}
+.kc:hover{border-color:var(--rim2);transform:translateY(-2px);}
+.kct{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.kci{font-size:18px;}
+.ktr{font-family:var(--fm);font-size:11px;color:var(--t3);}
+.kv{font-family:var(--fd);font-size:22px;font-weight:800;}
+.ku{font-size:10px;color:var(--t3);margin-left:2px;}
+.kl{font-family:var(--fm);font-size:10px;color:var(--t2);letter-spacing:.5px;margin-top:4px;}
+
+/* Ticker */
+.ticker{background:rgba(3,7,18,.6);border:1px solid var(--rim);border-radius:8px;padding:12px 16px;display:flex;align-items:center;gap:0;overflow-x:auto;scrollbar-width:none;}
+.tdv{width:1px;background:var(--rim);flex-shrink:0;margin:0 16px;align-self:stretch;}
+.ti{display:flex;align-items:center;gap:8px;white-space:nowrap;flex-shrink:0;}
+.tic{font-size:14px;}
+.til{font-family:var(--fm);font-size:9px;letter-spacing:1.5px;color:var(--t3);text-transform:uppercase;}
+.tiv{font-family:var(--fm);font-size:13px;font-weight:600;color:var(--sky);margin-left:6px;}
+
+/* Two col */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+.dc2{background:var(--card);border:1px solid var(--rim);border-radius:10px;padding:20px;}
+
+/* Score breakdown */
+.bi{margin-bottom:14px;}
+.bh{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+.bf{font-size:12px;font-weight:600;}
+.bs{font-family:var(--fm);font-size:11px;color:var(--t2);}
+.bb{height:4px;background:rgba(255,255,255,.04);border-radius:2px;overflow:hidden;margin-bottom:4px;}
+.bfill{height:100%;border-radius:2px;transition:width .6s cubic-bezier(.34,1.56,.64,1);}
+.bn{font-family:var(--fm);font-size:10px;color:var(--t3);line-height:1.5;}
+
+/* Predictions chart */
+.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:14px;}
+.pc{background:rgba(255,255,255,.02);border:1px solid var(--rim);border-radius:8px;padding:14px;text-align:center;}
+.pl{font-family:var(--fm);font-size:9px;letter-spacing:2px;text-transform:uppercase;color:var(--t3);margin-bottom:8px;}
+.pv{font-family:var(--fd);font-size:28px;font-weight:800;}
+.pu{font-family:var(--fm);font-size:10px;color:var(--t3);margin-top:2px;}
+.chart-w svg{width:100%;height:auto;}
+.c-safe{color:var(--safe);}.c-crit{color:var(--critical);}
+
+/* Anomalies */
+.an-item{display:flex;align-items:flex-start;gap:12px;padding:12px;background:rgba(255,255,255,.02);border:1px solid var(--rim);border-radius:8px;margin-bottom:10px;}
+.an-ico{font-size:20px;flex-shrink:0;margin-top:1px;}
+.an-name{font-weight:600;font-size:12px;margin-bottom:3px;}
+.an-det{font-family:var(--fm);font-size:10px;color:var(--t2);line-height:1.5;}
+
+/* Timeline */
+.tl-item{display:flex;gap:12px;margin-bottom:12px;position:relative;}
+.tl-item::before{content:'';position:absolute;left:15px;top:28px;bottom:-12px;width:1px;background:var(--rim);}
+.tl-item:last-child::before{display:none;}
+.tl-dot{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;border:1px solid var(--rim);}
+.tl-body{flex:1;padding-bottom:12px;}
+.tl-time{font-family:var(--fm);font-size:10px;color:var(--t3);}
+.tl-text{font-size:12px;color:var(--t2);margin-top:2px;line-height:1.5;}
+
+/* Interventions */
+.int-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.int-i{padding:14px;border-radius:8px;border:1px solid var(--rim);border-left:3px solid var(--rim3);}
+.int-p{display:inline-block;font-family:var(--fm);font-size:8px;letter-spacing:1px;padding:2px 8px;border-radius:100px;text-transform:uppercase;font-weight:700;margin-bottom:8px;}
+.int-a{font-size:12px;font-weight:700;margin-bottom:4px;}
+.int-r{font-family:var(--fm);font-size:10px;color:var(--t2);margin-bottom:6px;line-height:1.5;}
+.int-t{font-family:var(--fm);font-size:10px;color:var(--t3);}
+
+/* Health plan / schedule */
+.schedule-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;}
+.sch-item{background:rgba(255,255,255,.02);border:1px solid var(--rim);border-radius:8px;padding:14px;position:relative;}
+.sch-time{font-family:var(--fm);font-size:11px;color:var(--sky);margin-bottom:6px;font-weight:600;}
+.sch-action{font-size:13px;font-weight:600;margin-bottom:4px;}
+.sch-note{font-family:var(--fm);font-size:10px;color:var(--t2);}
+.sch-type{position:absolute;top:10px;right:10px;font-size:14px;}
+
+/* AI summary */
+.ai-box{background:linear-gradient(135deg,rgba(56,189,248,.04),rgba(52,211,153,.02));
+  border:1px solid var(--rim2);border-radius:10px;padding:20px;}
+.ai-header{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+.ai-badge{font-family:var(--fm);font-size:10px;letter-spacing:2px;background:rgba(56,189,248,.08);border:1px solid var(--rim2);border-radius:100px;padding:4px 12px;color:var(--sky);}
+.ai-content{font-size:13px;color:var(--t2);line-height:1.8;}
+
+/* ── DIGITAL TWIN ── */
+#view-twin{display:none;padding:28px;}
+#view-twin.active{display:block;}
+.twin-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px;}
+.sim-card{background:var(--card);border:1px solid var(--rim);border-radius:10px;padding:24px;}
+.sim-title{font-family:var(--fd);font-size:20px;font-weight:800;margin-bottom:6px;}
+.sim-sub{font-size:12px;color:var(--t2);margin-bottom:20px;}
+.sim-row{display:flex;gap:10px;margin-bottom:12px;align-items:center;}
+.sim-lbl{font-family:var(--fm);font-size:11px;color:var(--t2);width:130px;flex-shrink:0;}
+.sim-val{flex:1;font-family:var(--fm);font-size:13px;font-weight:600;}
+.sim-slider{flex:1;-webkit-appearance:none;appearance:none;height:4px;background:rgba(56,189,248,.15);border-radius:2px;outline:none;}
+.sim-slider::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--sky);cursor:pointer;box-shadow:0 0 8px rgba(56,189,248,.5);}
+.sim-btn{width:100%;padding:12px;background:linear-gradient(135deg,rgba(167,139,250,.15),rgba(56,189,248,.1));border:1px solid var(--violet);border-radius:6px;color:var(--violet);font-family:var(--f);font-size:13px;font-weight:700;letter-spacing:2px;text-transform:uppercase;cursor:pointer;transition:all .3s;margin-top:16px;}
+.sim-btn:hover{box-shadow:0 0 24px rgba(167,139,250,.3);}
+.twin-result{background:var(--card);border:1px solid var(--rim);border-radius:10px;padding:24px;grid-column:1/-1;}
+.twin-timeline{display:flex;gap:0;overflow-x:auto;padding-bottom:8px;}
+.ttp{min-width:140px;padding:16px;background:rgba(255,255,255,.02);border:1px solid var(--rim);border-radius:8px;margin-right:10px;flex-shrink:0;transition:all .3s;}
+.ttp.danger{border-color:rgba(220,38,38,.3);background:rgba(220,38,38,.05);}
+.ttp.warn{border-color:rgba(245,158,11,.3);background:rgba(245,158,11,.05);}
+.ttp.ok{border-color:rgba(52,211,153,.2);background:rgba(52,211,153,.03);}
+.ttp-t{font-family:var(--fm);font-size:10px;color:var(--t3);margin-bottom:6px;}
+.ttp-v{font-family:var(--fd);font-size:24px;font-weight:800;}
+.ttp-l{font-family:var(--fm);font-size:10px;margin-top:4px;letter-spacing:.5px;}
+
+/* ── VOICE ASSISTANT ── */
+#voice-assistant{position:fixed;bottom:24px;right:24px;z-index:300;}
+.va-bubble{width:60px;height:60px;border-radius:50%;background:linear-gradient(135deg,rgba(56,189,248,.25),rgba(52,211,153,.15));border:2px solid var(--sky);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 0 20px rgba(56,189,248,.3);transition:all .3s;}
+.va-bubble:hover{transform:scale(1.1);box-shadow:0 0 40px rgba(56,189,248,.5);}
+.va-bubble.listening{animation:vaListen 1s ease-in-out infinite;background:linear-gradient(135deg,rgba(244,63,94,.25),rgba(167,139,250,.15));border-color:var(--rose);}
+@keyframes vaListen{0%,100%{transform:scale(1);box-shadow:0 0 20px rgba(244,63,94,.4)}50%{transform:scale(1.12);box-shadow:0 0 40px rgba(244,63,94,.7)}}
+.va-panel{position:absolute;bottom:72px;right:0;width:320px;background:rgba(5,11,23,.97);border:1px solid var(--rim2);border-radius:12px;padding:20px;display:none;box-shadow:0 20px 60px rgba(0,0,0,.7);}
+.va-panel.open{display:block;animation:fadeUp .3s ease;}
+.va-title{font-family:var(--fd);font-size:16px;font-weight:800;margin-bottom:14px;color:var(--sky);}
+.va-msgs{max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin-bottom:14px;}
+.va-msg{padding:10px 14px;border-radius:8px;font-size:12px;line-height:1.6;}
+.va-msg.ai{background:rgba(56,189,248,.08);border:1px solid var(--rim);color:var(--t1);}
+.va-msg.user{background:rgba(52,211,153,.08);border:1px solid rgba(52,211,153,.2);color:var(--mint);text-align:right;}
+.va-status{font-family:var(--fm);font-size:10px;color:var(--t3);letter-spacing:1px;margin-bottom:10px;}
+.va-input-row{display:flex;gap:8px;}
+.va-input{flex:1;background:rgba(3,7,18,.8);border:1px solid var(--rim);border-radius:6px;padding:8px 12px;color:var(--t1);font-family:var(--fm);font-size:12px;outline:none;}
+.va-input:focus{border-color:var(--sky);}
+.va-send{background:var(--sky);border:none;border-radius:6px;width:36px;height:36px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;color:#000;transition:all .2s;}
+.va-send:hover{background:var(--mint);}
+
+/* ── GLOWING CUBE WIDGET ── */
+#cube-widget{position:fixed;top:50%;right:28px;transform:translateY(-50%);z-index:50;display:none;}
+#cube-widget.active{display:block;}
+.cube-container{width:120px;height:120px;position:relative;perspective:400px;}
+.cube-3d{width:60px;height:60px;position:absolute;top:50%;left:50%;transform-style:preserve-3d;transform:translate(-50%,-50%) rotateX(20deg) rotateY(0deg);animation:cubeRotate 6s linear infinite;}
+@keyframes cubeRotate{from{transform:translate(-50%,-50%) rotateX(20deg) rotateY(0deg)}to{transform:translate(-50%,-50%) rotateX(380deg) rotateY(360deg)}}
+.cube-face{position:absolute;width:60px;height:60px;border:1.5px solid rgba(56,189,248,.6);background:rgba(56,189,248,.04);display:flex;align-items:center;justify-content:center;font-size:10px;font-family:var(--fm);color:rgba(56,189,248,.8);letter-spacing:1px;box-shadow:0 0 20px rgba(56,189,248,.2) inset;}
+.face-front{transform:translateZ(30px);}
+.face-back{transform:rotateY(180deg) translateZ(30px);}
+.face-left{transform:rotateY(-90deg) translateZ(30px);}
+.face-right{transform:rotateY(90deg) translateZ(30px);}
+.face-top{transform:rotateX(90deg) translateZ(30px);}
+.face-bottom{transform:rotateX(-90deg) translateZ(30px);}
+.cube-glow{position:absolute;inset:-20px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,.15),transparent 70%);animation:cubeGlow 3s ease-in-out infinite;}
+@keyframes cubeGlow{0%,100%{opacity:.5;transform:scale(1)}50%{opacity:1;transform:scale(1.1)}}
+.cube-labels{position:absolute;bottom:-50px;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center;}
+.cube-lbl{font-family:var(--fm);font-size:9px;color:var(--sky);letter-spacing:1px;display:block;}
+.cube-sub{font-family:var(--fm);font-size:8px;color:var(--t3);letter-spacing:.5px;}
+
+/* ── ALERTS MODAL ── */
+#alerts-modal{display:none;position:fixed;inset:0;z-index:400;background:rgba(3,7,18,.8);backdrop-filter:blur(10px);}
+#alerts-modal.open{display:flex;align-items:center;justify-content:center;}
+.modal-box{background:rgba(8,15,30,.99);border:1px solid var(--rim2);border-radius:12px;width:min(600px,94vw);max-height:80vh;overflow-y:auto;padding:28px;}
+.modal-title{font-family:var(--fd);font-size:24px;font-weight:800;margin-bottom:6px;}
+.modal-sub{font-size:12px;color:var(--t2);margin-bottom:20px;}
+.modal-close{float:right;background:transparent;border:1px solid var(--rim);border-radius:4px;color:var(--t2);cursor:pointer;padding:4px 12px;font-size:12px;}
+.modal-close:hover{border-color:rgba(244,63,94,.4);color:#fda4af;}
+.al-it{display:flex;align-items:flex-start;gap:14px;padding:16px;background:rgba(255,255,255,.02);border:1px solid var(--rim);border-radius:8px;margin-bottom:12px;position:relative;}
+.al-it::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--al-c,var(--sky));border-radius:4px 0 0 4px;}
+.al-ico{font-size:24px;flex-shrink:0;}
+.al-body{flex:1;}
+.al-title{font-weight:700;font-size:13px;margin-bottom:4px;}
+.al-msg{font-size:12px;color:var(--t2);line-height:1.6;margin-bottom:6px;}
+.al-time{font-family:var(--fm);font-size:10px;color:var(--t3);}
+.al-dismiss{background:transparent;border:1px solid var(--rim);border-radius:4px;padding:4px 10px;color:var(--t2);font-size:11px;cursor:pointer;flex-shrink:0;}
+.al-dismiss:hover{border-color:rgba(244,63,94,.3);color:#fda4af;}
+
+/* ── XAI WHY PANEL ── */
+.xai-box{background:linear-gradient(135deg,rgba(167,139,250,.04),rgba(56,189,248,.02));border:1px solid rgba(167,139,250,.2);border-radius:10px;padding:20px;}
+.xai-title{font-family:var(--fm);font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--violet);margin-bottom:14px;}
+.xai-item{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.03);}
+.xai-item:last-child{border-bottom:none;}
+.xai-dot{width:6px;height:6px;border-radius:50%;background:var(--violet);flex-shrink:0;margin-top:5px;}
+.xai-text{font-size:12px;color:var(--t2);line-height:1.6;}
+.xai-value{font-family:var(--fm);font-size:11px;color:var(--violet);font-weight:600;}
+
+/* ── AGENT VISUALIZATION ── */
+.agent-pipeline{display:flex;align-items:center;gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:8px;}
+.ag-node{padding:10px 14px;border-radius:8px;border:1px solid var(--rim);background:rgba(255,255,255,.02);flex-shrink:0;text-align:center;transition:all .3s;}
+.ag-node.active{border-color:var(--sky);background:rgba(56,189,248,.08);box-shadow:0 0 16px rgba(56,189,248,.2);}
+.ag-node.done{border-color:var(--mint);background:rgba(52,211,153,.05);}
+.ag-ico{font-size:18px;margin-bottom:4px;}
+.ag-name{font-family:var(--fm);font-size:9px;letter-spacing:1px;color:var(--t2);}
+.ag-arrow{color:var(--t3);font-size:20px;flex-shrink:0;}
+
+/* ── DETAIL VIEW ── */
+#view-detail{display:none;padding:28px;}
+#view-detail.active{display:block;}
+.detail-header{display:flex;align-items:center;gap:20px;margin-bottom:24px;}
+.detail-avatar{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,rgba(56,189,248,.2),rgba(52,211,153,.1));border:2px solid var(--rim2);display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0;}
+.detail-name{font-family:var(--fd);font-size:28px;font-weight:800;margin-bottom:6px;}
+.detail-meta{display:flex;flex-wrap:wrap;gap:8px;}
+.detail-chip{padding:4px 12px;background:rgba(255,255,255,.04);border:1px solid var(--rim);border-radius:100px;font-family:var(--fm);font-size:10px;color:var(--t2);}
+.detail-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;}
+
+/* Nav */
+.nav-tabs{display:flex;gap:4px;margin-bottom:24px;border-bottom:1px solid var(--rim);padding-bottom:0;}
+.nav-tab{padding:10px 20px;border-radius:6px 6px 0 0;border:1px solid transparent;border-bottom:none;font-family:var(--f);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;color:var(--t2);}
+.nav-tab.active{border-color:var(--rim);background:var(--card);color:var(--sky);border-bottom-color:var(--card);}
+.nav-tab:not(.active):hover{color:var(--t1);}
+
+/* Trend Analysis */
+.trend-chart-area{background:var(--card);border:1px solid var(--rim);border-radius:10px;padding:24px;}
+.trend-canvas{width:100%;height:180px;position:relative;}
+.trend-y-labels{position:absolute;left:0;top:0;bottom:0;display:flex;flex-direction:column;justify-content:space-between;font-family:var(--fm);font-size:10px;color:var(--t3);}
+.trend-x-labels{display:flex;justify-content:space-between;font-family:var(--fm);font-size:10px;color:var(--t3);margin-top:6px;}
+
+/* Responsive */
+@media(max-width:768px){
+  .cs-wrap{grid-template-columns:1fr;}
+  .cs-left{display:none;}
+  #view-dash.active{grid-template-columns:1fr;}
+  .stat-strip{grid-template-columns:repeat(2,1fr);}
+  .kpi-g{grid-template-columns:repeat(2,1fr);}
+  .two-col,.twin-grid,.detail-grid,.int-g{grid-template-columns:1fr;}
+  #view-analysis.active{grid-template-columns:1fr;}
+  .lpanel{position:static;height:auto;}
+  .rpanel{height:auto;}
+}
+</style>
+</head>
+<body>
+<div id="cur"></div>
+<div id="cur-r"></div>
+<canvas id="bg-canvas"></canvas>
+<div id="noise-overlay"></div>
+<div id="grid-overlay"></div>
+<div id="scanline"></div>
+
+<!-- VOICE ASSISTANT -->
+<div id="voice-assistant">
+  <div class="va-panel" id="va-panel">
+    <div class="va-title">🎙️ AI Health Assistant</div>
+    <div class="va-msgs" id="va-msgs">
+      <div class="va-msg ai">Hello! I'm your Jarvis-style health AI. Ask me anything — "How is my patient?", "What's the glucose trend?", or "Run emergency check."</div>
+    </div>
+    <div class="va-status" id="va-status">READY</div>
+    <div class="va-input-row">
+      <input class="va-input" id="va-input" placeholder="Ask AI anything..." onkeydown="if(event.key==='Enter')sendVoiceQuery()">
+      <button class="va-send" onclick="sendVoiceQuery()">➤</button>
+    </div>
+  </div>
+  <div class="va-bubble" id="va-bubble" onclick="toggleVA()" title="AI Voice Assistant">🎙️</div>
+</div>
+
+<!-- GLOWING CUBE WIDGET -->
+<div id="cube-widget">
+  <div class="cube-container">
+    <div class="cube-glow"></div>
+    <div class="cube-3d">
+      <div class="cube-face face-front">TREND</div>
+      <div class="cube-face face-back">PRED</div>
+      <div class="cube-face face-left">XAI</div>
+      <div class="cube-face face-right">TWIN</div>
+      <div class="cube-face face-top">AI</div>
+      <div class="cube-face face-bottom">SAFE</div>
+    </div>
+    <div class="cube-labels">
+      <span class="cube-lbl">TREND ANALYSIS</span>
+      <span class="cube-sub">Live Monitoring</span>
+    </div>
+  </div>
+</div>
+
+<!-- CONNECT SCREEN -->
+<div id="connect-screen">
+  <div class="cs-wrap">
+    <div class="cs-left">
+      <div class="orb orb1"></div>
+      <div class="orb orb2"></div>
+      <canvas id="hero-cv"></canvas>
+      <div class="cs-title">Insception</div>
+      <div class="cs-sub">Digital Twin · Multi-Agent AI · XAI</div>
+      <div class="cs-tags">
+        <span class="cs-tag">🧠 Digital Twin</span>
+        <span class="cs-tag">🎙️ Voice AI</span>
+        <span class="cs-tag">📡 Emergency Alert</span>
+        <span class="cs-tag">🔬 XAI Engine</span>
+        <span class="cs-tag">📊 Trend Analysis</span>
+        <span class="cs-tag">🤖 5-Agent Pipeline</span>
+      </div>
+    </div>
+    <div class="cs-right">
+      <div class="cs-badge"><div class="cs-bdot"></div>SIH 2025 — AGENTIC AI HEALTH</div>
+      <div class="cs-brand">Ins<span>ception</span></div>
+      <div class="cs-tagline">Intelligent Hypoglycaemia Prediction with Digital Twin simulation, Multi-Agent AI, Explainability Engine, and Voice-powered Health Assistant.</div>
+      <label class="fl">API ENDPOINT</label>
+      <input class="fi" id="api-url" type="url" placeholder="http://localhost:8000" value="http://localhost:8000">
+      <div class="err" id="conn-err"></div>
+      <button class="btn-c" id="conn-btn" onclick="connectApp()">INITIALISE SYSTEM</button>
+      <div class="howto">
+        <div class="ht-title">QUICK START — LOCAL</div>
+        <div class="code">
+          <span class="cmd">$</span> cd insception/backend<br>
+          <span class="cmd">$</span> pip install -r requirements.txt<br>
+          <span class="cmd">$</span> uvicorn app.main:app --reload<br>
+          → <span class="url">http://localhost:8000</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div id="loading">
+  <canvas id="agent-cv"></canvas>
+  <div class="ld-title">Activating Agents</div>
+  <div class="ld-sub">MULTI-AGENT AI PIPELINE</div>
+  <div class="asteps">
+    <div class="ast" id="ast1"><div class="adot"></div>Agent 1 · ValidationAgent — Input Verification</div>
+    <div class="ast" id="ast2"><div class="adot"></div>Agent 2 · MonitoringAgent — Risk Score Computation</div>
+    <div class="ast" id="ast3"><div class="adot"></div>Agent 3 · PredictionAgent — Glucose Trajectory</div>
+    <div class="ast" id="ast4"><div class="adot"></div>Agent 4 · AlertAgent — Intervention Planning</div>
+    <div class="ast" id="ast5"><div class="adot"></div>Agent 5 · ContextAgent — XAI + Digital Twin Synthesis</div>
+  </div>
+</div>
+
+<!-- ALERTS MODAL -->
+<div id="alerts-modal">
+  <div class="modal-box">
+    <button class="modal-close" onclick="closeAlerts()">✕ Close</button>
+    <div class="modal-title">🔔 Active Alerts</div>
+    <div class="modal-sub">Real-time risk events across all monitored patients</div>
+    <div id="alert-list"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="topbar">
+    <div class="tb-l">
+      <div class="tb-logo">🧬</div>
+      <div class="tb-brand">Ins<em>ception</em></div>
+      <div class="tb-pill">MULTI-AGENT AI</div>
+      <nav class="breadcrumb">
+        <span id="bc1" style="cursor:pointer;color:var(--t2);" onclick="navigate('dash')">Dashboard</span>
+        <span class="bc-sep" id="bc-sep" style="display:none">/</span>
+        <span class="bc-current" id="bc2" style="display:none"></span>
+      </nav>
+    </div>
+    <div class="tb-r">
+      <div class="live-pill"><div class="ldot"></div>LIVE</div>
+      <button class="icon-btn" id="alert-icon-btn" onclick="openAlerts()" title="Alerts">🔔</button>
+      <button class="icon-btn" onclick="navigate('twin')" title="Digital Twin">🧠</button>
+      <button class="icon-btn" onclick="toggleCube()" title="Trend Cube">🔮</button>
+      <button class="dis-btn" onclick="disconnect()">Disconnect</button>
+    </div>
+  </div>
+
+  <!-- NAV TABS -->
+  <div class="nav-tabs" style="padding:0 28px;margin-bottom:0;">
+    <div class="nav-tab active" onclick="navigate('dash');setTab(this)">📊 Dashboard</div>
+    <div class="nav-tab" onclick="navigate('analysis');setTab(this)">🔬 Analysis</div>
+    <div class="nav-tab" onclick="navigate('twin');setTab(this)">🧠 Digital Twin</div>
+    <div class="nav-tab" onclick="navigate('trend');setTab(this)">📈 Trend Analysis</div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="view-dash" class="view active">
+    <div class="dash-header">
+      <div><div class="dash-title">Patient Overview</div><div class="dash-subtitle" id="dash-sub">Loading patients…</div></div>
+      <button class="run-btn" style="width:auto;padding:10px 24px;letter-spacing:1px;" onclick="navigate('analysis')">+ New Analysis</button>
+    </div>
+    <div class="stat-strip">
+      <div class="stat-tile" style="--st-c:var(--safe)"><div class="st-icon">👥</div><div class="st-val" id="st-total">—</div><div class="st-lbl">Total Patients</div><div class="st-trend">ALL</div></div>
+      <div class="stat-tile" style="--st-c:var(--critical)"><div class="st-icon">🚨</div><div class="st-val" id="st-crit">—</div><div class="st-lbl">Critical</div><div class="st-trend">URGENT</div></div>
+      <div class="stat-tile" style="--st-c:var(--high)"><div class="st-icon">🔴</div><div class="st-val" id="st-high">—</div><div class="st-lbl">High Risk</div><div class="st-trend">WATCH</div></div>
+      <div class="stat-tile" style="--st-c:var(--safe)"><div class="st-icon">✅</div><div class="st-val" id="st-safe">—</div><div class="st-lbl">Safe</div><div class="st-trend">STABLE</div></div>
+      <div class="stat-tile" style="--st-c:var(--violet)"><div class="st-icon">🤖</div><div class="st-val">5</div><div class="st-lbl">AI Agents Active</div><div class="st-trend">AGENTIC</div></div>
+    </div>
+    <div class="card span2">
+      <div class="ct">Active Patients</div>
+      <table class="pt-table" id="pt-table">
+        <thead><tr>
+          <th>Patient</th><th>ID</th><th>Glucose</th><th>Risk</th><th>Score</th><th>Action</th>
+        </tr></thead>
+        <tbody id="pt-body"><tr><td colspan="6" style="text-align:center;color:var(--t3);padding:48px;font-family:var(--fm);font-size:12px;">No patients analysed yet</td></tr></tbody>
+      </table>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px;">
+      <div class="card">
+        <div class="ct">Quick Actions</div>
+        <div class="quick-actions">
+          <div class="qa-btn" onclick="navigate('analysis')"><div class="qa-icon">🔬</div><div class="qa-title">New Analysis</div><div class="qa-desc">Run full 5-agent pipeline</div></div>
+          <div class="qa-btn" onclick="navigate('twin')"><div class="qa-icon">🧠</div><div class="qa-title">Digital Twin</div><div class="qa-desc">Simulate patient scenarios</div></div>
+          <div class="qa-btn" onclick="navigate('trend')"><div class="qa-icon">📈</div><div class="qa-title">Trend Analysis</div><div class="qa-desc">View glucose patterns</div></div>
+          <div class="qa-btn" onclick="openAlerts()"><div class="qa-icon">📡</div><div class="qa-title">Emergency</div><div class="qa-desc">View active alerts</div></div>
+        </div>
+      </div>
+      <div class="card" id="rem-card">
+        <div class="ct" style="justify-content:space-between;align-items:center;">
+          <span style="display:flex;align-items:center;gap:8px;"><span style="content:'';width:8px;height:8px;border-radius:2px;background:var(--sky);opacity:.6;display:inline-block;"></span>Smart Reminders</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="rem-count-badge" style="font-family:var(--fm);font-size:9px;background:rgba(56,189,248,.12);border:1px solid var(--rim2);border-radius:100px;padding:2px 9px;color:var(--sky);">0 active</span>
+            <button id="rem-mute-btn" onclick="toggleReminderVoice()" title="Toggle voice announcements" style="padding:4px 10px;border:1px solid var(--rim2);border-radius:4px;background:rgba(52,211,153,.08);color:var(--mint);font-family:var(--fm);font-size:12px;cursor:pointer;transition:all .2s;" onmouseover="this.style.background='rgba(52,211,153,.18)'" onmouseout="this.style.background='rgba(52,211,153,.08)'">🔊</button>
+            <button onclick="openReminderModal()" style="padding:4px 12px;border:1px solid var(--rim2);border-radius:4px;background:rgba(56,189,248,.08);color:var(--sky);font-family:var(--fm);font-size:10px;letter-spacing:1px;cursor:pointer;transition:all .2s;" onmouseover="this.style.background='rgba(56,189,248,.18)'" onmouseout="this.style.background='rgba(56,189,248,.08)'">+ ADD</button>
+          </div>
+        </div>
+        <div class="reminder-board" id="rem-board">
+          <div style="text-align:center;padding:28px 0;font-family:var(--fm);font-size:11px;color:var(--t3);">No reminders yet. Add one or run an analysis.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANALYSIS VIEW -->
+  <div id="view-analysis" class="view">
+    <div class="lpanel">
+      <div class="psec">
+        <button class="back-btn" onclick="navigate('dash')">Back to Dashboard</button>
+      </div>
+      <!-- AGENT PIPELINE -->
+      <div class="psec">
+        <div class="shead">AI AGENT PIPELINE</div>
+        <div class="agent-pipeline">
+          <div class="ag-node" id="agn1"><div class="ag-ico">✅</div><div class="ag-name">VALIDATE</div></div>
+          <div class="ag-arrow">→</div>
+          <div class="ag-node" id="agn2"><div class="ag-ico">📊</div><div class="ag-name">MONITOR</div></div>
+          <div class="ag-arrow">→</div>
+          <div class="ag-node" id="agn3"><div class="ag-ico">🔮</div><div class="ag-name">PREDICT</div></div>
+          <div class="ag-arrow">→</div>
+          <div class="ag-node" id="agn4"><div class="ag-ico">📡</div><div class="ag-name">ALERT</div></div>
+          <div class="ag-arrow">→</div>
+          <div class="ag-node" id="agn5"><div class="ag-ico">🧬</div><div class="ag-name">CONTEXT</div></div>
+        </div>
+      </div>
+      <div class="psec">
+        <div class="shead">PATIENT INFORMATION</div>
+        <div class="igrp"><div class="ilbl">Patient Name</div><input class="di" id="f-name" placeholder="e.g. Arjun Sharma"></div>
+        <div class="igrp"><div class="ilbl">Patient ID</div><input class="di" id="f-id" placeholder="e.g. PT-001"></div>
+        <div class="irow">
+          <div class="igrp"><div class="ilbl">Age</div><input class="di" id="f-age" type="number" placeholder="45" min="1" max="120"></div>
+          <div class="igrp"><div class="ilbl">Type</div>
+            <select class="ds" id="f-type"><option value="type_1">Type 1</option><option value="type_2" selected>Type 2</option><option value="gestational">Gestational</option><option value="lada">LADA</option><option value="mody">MODY</option></select>
+          </div>
+        </div>
+      </div>
+      <div class="psec">
+        <div class="shead">GLUCOSE VITALS</div>
+        <div class="igrp"><div class="ilbl">Current Glucose <span class="utag">mg/dL</span></div><input class="di" id="f-glucose" type="number" placeholder="95" min="20" max="600"></div>
+        <div class="irow">
+          <div class="igrp"><div class="ilbl">1h Ago <span class="utag">mg/dL</span></div><input class="di" id="f-glucose-1h" type="number" placeholder="110" min="20" max="600"></div>
+          <div class="igrp"><div class="ilbl">2h Ago <span class="utag">mg/dL</span></div><input class="di" id="f-glucose-2h" type="number" placeholder="125" min="20" max="600"></div>
+        </div>
+        <div class="irow">
+          <div class="igrp"><div class="ilbl">HbA1c <span class="utag">%</span></div><input class="di" id="f-hba1c" type="number" placeholder="7.2" step="0.1" min="3" max="15"></div>
+          <div class="igrp"><div class="ilbl">Heart Rate <span class="utag">bpm</span></div><input class="di" id="f-hr" type="number" placeholder="72" min="30" max="220"></div>
+        </div>
+        <div class="irow">
+          <div class="igrp"><div class="ilbl">Systolic BP</div><input class="di" id="f-sys" type="number" placeholder="120" min="60" max="220"></div>
+          <div class="igrp"><div class="ilbl">Diastolic BP</div><input class="di" id="f-dia" type="number" placeholder="80" min="40" max="140"></div>
+        </div>
+      </div>
+      <div class="psec">
+        <div class="shead">LIFESTYLE CONTEXT</div>
+        <div class="igrp"><div class="ilbl">Meal Status</div>
+          <select class="ds" id="f-meal"><option value="fasting">Fasting</option><option value="pre_meal">Pre-Meal</option><option value="post_meal" selected>Post-Meal (1-2h)</option><option value="post_meal_late">Post-Meal (3+h)</option></select>
+        </div>
+        <div class="igrp"><div class="ilbl">Exercise</div>
+          <select class="ds" id="f-exercise"><option value="none" selected>None</option><option value="light">Light</option><option value="moderate">Moderate</option><option value="intense">Intense</option><option value="post_exercise">Post-Exercise</option></select>
+        </div>
+        <div class="irow">
+          <div class="igrp"><div class="ilbl">Sleep <span class="utag">hr</span></div><input class="di" id="f-sleep" type="number" placeholder="7" min="0" max="24" step="0.5"></div>
+          <div class="igrp"><div class="ilbl">Stress <span class="utag">1-10</span></div><input class="di" id="f-stress" type="number" placeholder="3" min="1" max="10"></div>
+        </div>
+        <div class="trow"><div class="tlbl">Recent Hypo Episode</div><label class="tgl"><input type="checkbox" id="f-hypo"><div class="ttrack"></div></label></div>
+        <div class="trow"><div class="tlbl">Alcohol Consumed</div><label class="tgl"><input type="checkbox" id="f-alc"><div class="ttrack"></div></label></div>
+        <div class="trow"><div class="tlbl">CGM Sensor Active</div><label class="tgl"><input type="checkbox" id="f-cgm" checked><div class="ttrack"></div></label></div>
+      </div>
+      <div class="psec">
+        <div class="shead">MEDICATION</div>
+        <div class="igrp"><div class="ilbl">Insulin Type</div>
+          <select class="ds" id="f-insulin"><option value="">None</option><option value="rapid">Rapid-Acting</option><option value="short">Short-Acting</option><option value="intermediate">Intermediate</option><option value="long">Long-Acting</option><option value="mixed">Mixed</option><option value="pump">Insulin Pump</option></select>
+        </div>
+        <div class="irow">
+          <div class="igrp"><div class="ilbl">Dose <span class="utag">units</span></div><input class="di" id="f-dose" type="number" placeholder="8" min="0" max="100"></div>
+          <div class="igrp"><div class="ilbl">Given <span class="utag">min ago</span></div><input class="di" id="f-given" type="number" placeholder="90" min="0" max="480"></div>
+        </div>
+        <div class="trow"><div class="tlbl">Sulfonylurea Active</div><label class="tgl"><input type="checkbox" id="f-sulf"><div class="ttrack"></div></label></div>
+        <div class="trow"><div class="tlbl">Metformin</div><label class="tgl"><input type="checkbox" id="f-met"><div class="ttrack"></div></label></div>
+      </div>
+      <div class="psec">
+        <button class="run-btn" id="run-btn" onclick="runAnalysis()">▶ RUN ANALYSIS</button>
+        <button class="run-btn" style="background:rgba(167,139,250,.1);border-color:var(--violet);color:var(--violet);margin-top:8px;" onclick="runQuickTriage()">⚡ QUICK TRIAGE</button>
+        <button class="run-btn" style="background:rgba(244,63,94,.08);border-color:rgba(244,63,94,.4);color:var(--rose);margin-top:8px;" onclick="triggerEmergencyDemo()">🚨 EMERGENCY DEMO</button>
+      </div>
+    </div>
+    <div class="rpanel" id="right-panel">
+      <div class="empty-state" id="empty-state">
+        <div class="es-icon">🧬</div>
+        <div class="es-title">Ready for Analysis</div>
+        <div class="es-sub">Fill patient data → Run 5-agent pipeline</div>
+      </div>
+      <div id="results">
+        <div class="res-header">
+          <div class="res-ts" id="res-ts"></div>
+          <div class="res-chip" id="res-chip"></div>
+          <div class="res-chip" style="color:var(--violet)">5 Agents Completed</div>
+        </div>
+        <div id="results-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DIGITAL TWIN -->
+  <div id="view-twin" class="view">
+    <div style="margin-bottom:20px;display:flex;align-items:center;gap:16px;">
+      <button class="back-btn" onclick="navigate('dash')">Back</button>
+      <div><div style="font-family:var(--fd);font-size:28px;font-weight:800;">🧠 Digital Twin Simulator</div>
+      <div style="font-size:13px;color:var(--t2);margin-top:2px;">Simulate patient scenarios in real-time — predict future states before they happen</div></div>
+    </div>
+    <div class="twin-grid">
+      <div class="sim-card">
+        <div class="sim-title">Patient State</div>
+        <div class="sim-sub">Adjust parameters to simulate scenarios</div>
+        <div class="sim-row"><div class="sim-lbl">Current Glucose</div><input type="range" class="sim-slider" id="tw-glucose" min="40" max="300" value="95" oninput="updateTwinLive()"><div class="sim-val" id="tw-glucose-v" style="min-width:60px;text-align:right;color:var(--sky)">95 mg/dL</div></div>
+        <div class="sim-row"><div class="sim-lbl">Glucose Trend</div><input type="range" class="sim-slider" id="tw-trend" min="-5" max="5" value="-1" step="0.5" oninput="updateTwinLive()"><div class="sim-val" id="tw-trend-v" style="min-width:80px;text-align:right;color:var(--sky)">-1/min</div></div>
+        <div class="sim-row"><div class="sim-lbl">Insulin Active</div><input type="range" class="sim-slider" id="tw-insulin" min="0" max="20" value="5" step="0.5" oninput="updateTwinLive()"><div class="sim-val" id="tw-insulin-v" style="min-width:60px;text-align:right;color:var(--violet)">5 units</div></div>
+        <div class="sim-row"><div class="sim-lbl">Time Since Meal</div><input type="range" class="sim-slider" id="tw-meal" min="0" max="480" value="120" step="15" oninput="updateTwinLive()"><div class="sim-val" id="tw-meal-v" style="min-width:60px;text-align:right;color:var(--amber)">120 min</div></div>
+        <div class="sim-row"><div class="sim-lbl">Exercise Load</div><input type="range" class="sim-slider" id="tw-exercise" min="0" max="10" value="2" oninput="updateTwinLive()"><div class="sim-val" id="tw-exercise-v" style="min-width:60px;text-align:right;color:var(--mint)">Light</div></div>
+        <div class="sim-row"><div class="sim-lbl">Stress Level</div><input type="range" class="sim-slider" id="tw-stress" min="1" max="10" value="3" oninput="updateTwinLive()"><div class="sim-val" id="tw-stress-v" style="min-width:60px;text-align:right;color:var(--rose)">3/10</div></div>
+        <button class="sim-btn" onclick="runTwinSimulation()">▶ RUN FULL SIMULATION</button>
+      </div>
+      <div class="sim-card" id="twin-live-result">
+        <div class="sim-title">Live Prediction</div>
+        <div class="sim-sub">Updates as you adjust parameters</div>
+        <div id="twin-live-display">
+          <div style="text-align:center;padding:40px;color:var(--t3);font-family:var(--fm);font-size:12px;">Adjust sliders to see live predictions</div>
+        </div>
+      </div>
+      <div class="twin-result" id="twin-full-result" style="display:none;">
+        <div class="ct">SIMULATION TIMELINE — Digital Twin Forecast</div>
+        <div class="twin-timeline" id="twin-timeline"></div>
+        <div style="margin-top:16px;" id="twin-risk-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TREND ANALYSIS -->
+  <div id="view-trend" class="view">
+    <div style="padding:28px;">
+      <div style="margin-bottom:20px;display:flex;align-items:center;gap:16px;">
+        <button class="back-btn" onclick="navigate('dash')">Back</button>
+        <div><div style="font-family:var(--fd);font-size:28px;font-weight:800;">📈 Trend Analysis Engine</div>
+        <div style="font-size:13px;color:var(--t2);margin-top:2px;">Behaviour Learning AI — analyzes patterns to adapt daily recommendations</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
+        <div class="trend-chart-area">
+          <div class="ct">GLUCOSE TREND OVER TIME</div>
+          <canvas id="trend-canvas-1" style="width:100%;height:180px;"></canvas>
+          <div class="trend-x-labels"><span>-6h</span><span>-5h</span><span>-4h</span><span>-3h</span><span>-2h</span><span>-1h</span><span>Now</span></div>
+        </div>
+        <div class="trend-chart-area">
+          <div class="ct">RISK SCORE PREDICTION TIMELINE</div>
+          <canvas id="trend-canvas-2" style="width:100%;height:180px;"></canvas>
+          <div class="trend-x-labels"><span>Now</span><span>+30m</span><span>+1h</span><span>+2h</span><span>+3h</span><span>+4h</span><span>+6h</span></div>
+        </div>
+        <div class="card">
+          <div class="ct">BEHAVIOUR LEARNING AI — Detected Patterns</div>
+          <div id="behaviour-patterns">
+            <div class="xai-item"><div class="xai-dot"></div><div class="xai-text">Pattern: <span class="xai-value">Evening glucose dip (5–7 PM daily)</span> detected. Recommend 5 PM snack.</div></div>
+            <div class="xai-item"><div class="xai-dot"></div><div class="xai-text">Pattern: <span class="xai-value">Breakfast often skipped</span> on weekdays. Auto-reminder set for 8 AM.</div></div>
+            <div class="xai-item"><div class="xai-dot"></div><div class="xai-text">Pattern: <span class="xai-value">Post-exercise drop</span> detected after morning activity. Snack protocol activated.</div></div>
+            <div class="xai-item"><div class="xai-dot"></div><div class="xai-text">Pattern: <span class="xai-value">Stress-induced hyperglycaemia</span> on Mondays. Mindfulness alert added.</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="ct">SMART ADAPTIVE SCHEDULE — Today</div>
+          <div class="schedule-grid" id="smart-schedule">
+            <div class="sch-item"><div class="sch-time">08:00 AM</div><div class="sch-action">Breakfast</div><div class="sch-note">2 idli + 1 egg — low GI</div><div class="sch-type">🍳</div></div>
+            <div class="sch-item"><div class="sch-time">10:30 AM</div><div class="sch-action">Snack</div><div class="sch-note">Handful almonds + water</div><div class="sch-type">🥜</div></div>
+            <div class="sch-item"><div class="sch-time">01:00 PM</div><div class="sch-action">Lunch</div><div class="sch-note">Dal + rice + salad</div><div class="sch-type">🍱</div></div>
+            <div class="sch-item"><div class="sch-time">03:00 PM</div><div class="sch-action">Walk</div><div class="sch-note">20-min brisk walk</div><div class="sch-type">🚶</div></div>
+            <div class="sch-item"><div class="sch-time">05:00 PM</div><div class="sch-action">Snack</div><div class="sch-note">AI-predicted glucose dip</div><div class="sch-type">⚠️</div></div>
+            <div class="sch-item"><div class="sch-time">06:00 PM</div><div class="sch-action">Medication</div><div class="sch-note">Evening insulin dose</div><div class="sch-type">💉</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DETAIL VIEW -->
+  <div id="view-detail" class="view">
+    <button class="back-btn" onclick="navigate('dash')" style="margin-bottom:20px;">Back to Dashboard</button>
+    <div id="detail-content"></div>
+  </div>
+</div>
+
+<!-- REMINDER MODAL -->
+<div id="rem-modal" style="display:none;position:fixed;inset:0;z-index:300;background:rgba(3,7,18,.85);backdrop-filter:blur(12px);align-items:center;justify-content:center;">
+  <div style="background:var(--card);border:1px solid var(--rim2);border-radius:10px;padding:36px 32px;width:min(460px,94vw);position:relative;box-shadow:0 0 80px rgba(0,0,0,.7),0 0 40px rgba(56,189,248,.06);animation:fadeUp .35s cubic-bezier(.16,1,.3,1);">
+    <button onclick="closeReminderModal()" style="position:absolute;top:14px;right:14px;width:28px;height:28px;border-radius:4px;border:1px solid var(--rim);background:transparent;color:var(--t3);font-size:14px;cursor:pointer;">✕</button>
+    <div style="font-family:var(--fd);font-size:22px;font-weight:800;margin-bottom:4px;">Add Reminder</div>
+    <div style="font-family:var(--fm);font-size:11px;color:var(--t2);margin-bottom:24px;letter-spacing:.5px;">Schedule a clinical or personal health reminder</div>
+    <div style="margin-bottom:14px;">
+      <label class="fl">TYPE</label>
+      <select id="rem-type" class="fi" style="margin-bottom:0;appearance:none;background-image:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27%3E%3Cpath d=%27M0 0l5 6 5-6z%27 fill=%27%232d4a6d%27/%3E%3C/svg%3E');background-repeat:no-repeat;background-position:right 14px center;cursor:pointer;">
+        <option value="💉 Medication">💉 Medication</option>
+        <option value="🩸 Glucose Check">🩸 Glucose Check</option>
+        <option value="🍽️ Meal">🍽️ Meal</option>
+        <option value="🥜 Snack">🥜 Snack</option>
+        <option value="🚶 Exercise">🚶 Exercise</option>
+        <option value="💧 Hydration">💧 Hydration</option>
+        <option value="😴 Rest">😴 Rest</option>
+        <option value="📋 Check-up">📋 Check-up</option>
+        <option value="⚠️ Alert">⚠️ Alert</option>
+      </select>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label class="fl">TITLE / NOTE</label>
+      <input id="rem-note" class="fi" style="margin-bottom:0;" placeholder="e.g. Take metformin 500mg with water" maxlength="80">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;">
+      <div>
+        <label class="fl">TIME</label>
+        <input id="rem-time" class="fi" type="time" style="margin-bottom:0;">
+      </div>
+      <div>
+        <label class="fl">URGENCY</label>
+        <select id="rem-urgency" class="fi" style="margin-bottom:0;appearance:none;background-image:url('data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27%3E%3Cpath d=%27M0 0l5 6 5-6z%27 fill=%27%232d4a6d%27/%3E%3C/svg%3E');background-repeat:no-repeat;background-position:right 14px center;cursor:pointer;">
+          <option value="routine">Routine</option>
+          <option value="watch">Watch</option>
+          <option value="urgent">Urgent</option>
+          <option value="critical">Critical</option>
+        </select>
+      </div>
+    </div>
+    <div style="margin-bottom:20px;">
+      <label class="fl">PATIENT (optional)</label>
+      <input id="rem-patient" class="fi" style="margin-bottom:0;" placeholder="e.g. Arjun Sharma">
+    </div>
+    <button onclick="saveReminder()" style="width:100%;padding:14px;background:linear-gradient(135deg,rgba(56,189,248,.18),rgba(52,211,153,.12));border:1px solid var(--sky);border-radius:4px;color:var(--sky);font-family:var(--f);font-size:14px;font-weight:700;letter-spacing:2px;cursor:pointer;transition:all .3s;text-transform:uppercase;" onmouseover="this.style.boxShadow='0 0 24px rgba(56,189,248,.25)'" onmouseout="this.style.boxShadow='none'">SET REMINDER</button>
+    <div id="rem-err" style="display:none;margin-top:10px;padding:10px;background:rgba(220,38,38,.08);border:1px solid rgba(220,38,38,.25);border-radius:4px;font-size:12px;color:#fca5a5;font-family:var(--fm);"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// CURSOR
+// ═══════════════════════════════════════════════════════════════
+const cur=document.getElementById('cur'),curR=document.getElementById('cur-r');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cur.style.left=mx+'px';cur.style.top=my+'px';});
+function animCur(){rx+=(mx-rx)*.1;ry+=(my-ry)*.1;curR.style.left=rx+'px';curR.style.top=ry+'px';requestAnimationFrame(animCur);}
+animCur();
+
+// ═══════════════════════════════════════════════════════════════
+// THREE.JS 3D BACKGROUND
+// ═══════════════════════════════════════════════════════════════
+(function init3D(){
+  const canvas=document.getElementById('bg-canvas');
+  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(window.innerWidth,window.innerHeight);
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(60,window.innerWidth/window.innerHeight,.1,1000);
+  camera.position.z=80;
+
+  // Floating particles
+  const pgeo=new THREE.BufferGeometry();
+  const count=1800;
+  const pos=new Float32Array(count*3),col=new Float32Array(count*3);
+  for(let i=0;i<count*3;i+=3){
+    pos[i]=(Math.random()-.5)*200;pos[i+1]=(Math.random()-.5)*200;pos[i+2]=(Math.random()-.5)*200;
+    const r=Math.random();
+    if(r<.4){col[i]=.2;col[i+1]=.74;col[i+2]=.97;}
+    else if(r<.7){col[i]=.2;col[i+1]=.83;col[i+2]=.6;}
+    else{col[i]=.65;col[i+1]=.55;col[i+2]=.98;}
+  }
+  pgeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  pgeo.setAttribute('color',new THREE.BufferAttribute(col,3));
+  const pmat=new THREE.PointsMaterial({size:.6,vertexColors:true,transparent:true,opacity:.6,sizeAttenuation:true});
+  scene.add(new THREE.Points(pgeo,pmat));
+
+  // Glowing torus rings
+  const rings=[];
+  for(let i=0;i<4;i++){
+    const geo=new THREE.TorusGeometry(20+i*15,0.12,8,80);
+    const mat=new THREE.MeshBasicMaterial({color:new THREE.Color(i%2===0?0x38bdf8:0x34d399),transparent:true,opacity:.08-i*.015});
+    const mesh=new THREE.Mesh(geo,mat);
+    mesh.rotation.x=Math.PI/2+(i*Math.PI/5);
+    mesh.rotation.z=i*Math.PI/4;
+    rings.push(mesh);scene.add(mesh);
+  }
+
+  // Floating wireframe octahedra
+  const octas=[];
+  for(let i=0;i<6;i++){
+    const geo=new THREE.OctahedronGeometry(3+Math.random()*4);
+    const mat=new THREE.MeshBasicMaterial({color:new THREE.Color(0x38bdf8),wireframe:true,transparent:true,opacity:.05+Math.random()*.08});
+    const mesh=new THREE.Mesh(geo,mat);
+    mesh.position.set((Math.random()-.5)*120,(Math.random()-.5)*100,(Math.random()-.5)*60);
+    octas.push({mesh,speed:{x:Math.random()*.003,y:Math.random()*.004,z:Math.random()*.002},phase:Math.random()*Math.PI*2});
+    scene.add(mesh);
+  }
+
+  // Animated connections (lines)
+  const lineMat=new THREE.LineBasicMaterial({color:0x38bdf8,transparent:true,opacity:.04});
+  const linePoints=[];
+  for(let i=0;i<8;i++){
+    const points=[new THREE.Vector3((Math.random()-.5)*160,(Math.random()-.5)*120,-20),new THREE.Vector3((Math.random()-.5)*160,(Math.random()-.5)*120,-20)];
+    const geo2=new THREE.BufferGeometry().setFromPoints(points);
+    scene.add(new THREE.Line(geo2,lineMat));
+    linePoints.push({geo:geo2,pts:points,speed:Math.random()*.3+.1});
+  }
+
+  let t=0,mouseX=0,mouseY=0;
+  document.addEventListener('mousemove',e=>{mouseX=(e.clientX/window.innerWidth-.5)*10;mouseY=(e.clientY/window.innerHeight-.5)*-6;});
+  window.addEventListener('resize',()=>{camera.aspect=window.innerWidth/window.innerHeight;camera.updateProjectionMatrix();renderer.setSize(window.innerWidth,window.innerHeight);});
+  function animate(){
+    requestAnimationFrame(animate);t+=.005;
+    camera.position.x+=(mouseX-camera.position.x)*.015;
+    camera.position.y+=(mouseY-camera.position.y)*.015;
+    camera.lookAt(0,0,0);
+    rings.forEach((r,i)=>{r.rotation.y=t*.3+i;r.rotation.x=t*.2+i*.5;});
+    octas.forEach(({mesh,speed,phase})=>{mesh.rotation.x+=speed.x;mesh.rotation.y+=speed.y;mesh.position.y+=Math.sin(t+phase)*.03;});
+    pgeo.attributes.position.needsUpdate=true;
+    const pa=pgeo.attributes.position.array;
+    for(let i=1;i<pa.length;i+=3){pa[i]+=Math.sin(t+i)*.002;}
+    renderer.render(scene,camera);
+  }
+  animate();
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// HERO CANVAS (connect screen)
+// ═══════════════════════════════════════════════════════════════
+(function heroCanvas(){
+  const cv=document.getElementById('hero-cv');
+  if(!cv)return;
+  const ctx=cv.getContext('2d');
+  cv.width=cv.offsetWidth*2||800;cv.height=560;
+  let t=0;
+  const nodes=[];
+  for(let i=0;i<18;i++) nodes.push({x:Math.random()*cv.width,y:Math.random()*cv.height,vx:(Math.random()-.5)*.8,vy:(Math.random()-.5)*.8,r:Math.random()*3+1.5});
+  function drawHero(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    nodes.forEach(n=>{n.x+=n.vx;n.y+=n.vy;if(n.x<0||n.x>cv.width)n.vx*=-1;if(n.y<0||n.y>cv.height)n.vy*=-1;});
+    nodes.forEach((a,i)=>nodes.slice(i+1).forEach(b=>{const d=Math.hypot(a.x-b.x,a.y-b.y);if(d<180){const op=1-d/180;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.strokeStyle=`rgba(56,189,248,${op*.4})`;ctx.lineWidth=op*1.5;ctx.stroke();}}));
+    nodes.forEach(n=>{ctx.beginPath();ctx.arc(n.x,n.y,n.r,0,Math.PI*2);const g=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,n.r*3);g.addColorStop(0,'rgba(56,189,248,.9)');g.addColorStop(1,'rgba(56,189,248,0)');ctx.fillStyle=g;ctx.fill();});
+    t++;requestAnimationFrame(drawHero);
+  }
+  drawHero();
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// AGENT LOADING CANVAS
+// ═══════════════════════════════════════════════════════════════
+(function agentCanvas(){
+  const cv=document.getElementById('agent-cv');if(!cv)return;
+  const ctx=cv.getContext('2d');cv.width=260;cv.height=260;
+  let t=0;
+  const agents=[
+    {label:'VALIDATE',color:'#34d399',angle:0},
+    {label:'MONITOR',color:'#38bdf8',angle:Math.PI*.4},
+    {label:'PREDICT',color:'#a78bfa',angle:Math.PI*.8},
+    {label:'ALERT',color:'#f43f5e',angle:Math.PI*1.2},
+    {label:'CONTEXT',color:'#f59e0b',angle:Math.PI*1.6},
+  ];
+  function draw(){
+    ctx.clearRect(0,0,260,260);const cx=130,cy=130,R=90;
+    ctx.strokeStyle='rgba(56,189,248,.1)';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.stroke();
+    ctx.strokeStyle='rgba(56,189,248,.05)';ctx.beginPath();ctx.arc(cx,cy,60,0,Math.PI*2);ctx.stroke();
+    agents.forEach((ag,i)=>{
+      const a=ag.angle+t*.4;const x=cx+R*Math.cos(a);const y=cy+R*Math.sin(a);
+      ctx.beginPath();ctx.arc(x,y,16,0,Math.PI*2);ctx.fillStyle=ag.color+'22';ctx.fill();ctx.strokeStyle=ag.color+'88';ctx.lineWidth=1.5;ctx.stroke();
+      ctx.fillStyle=ag.color;ctx.font='bold 8px DM Mono, monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(ag.label,x,y);
+      agents.forEach((ag2,j)=>{if(j<=i)return;const a2=ag2.angle+t*.4;const x2=cx+R*Math.cos(a2);const y2=cy+R*Math.sin(a2);const op=Math.abs(Math.sin(t*.6+i))*0.3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.strokeStyle=ag.color+Math.floor(op*99).toString(16).padStart(2,'0');ctx.lineWidth=.5;ctx.stroke();});
+    });
+    ctx.fillStyle='rgba(56,189,248,.9)';ctx.font='bold 11px Cormorant Garamond, serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('AGENTIC',cx,cy-7);ctx.fillStyle='rgba(56,189,248,.5)';ctx.font='8px DM Mono, monospace';ctx.fillText('AI PIPELINE',cx,cy+7);
+    t+=.02;requestAnimationFrame(draw);
+  }draw();
+})();
+
+// ═══════════════════════════════════════════════════════════════
+// APP STATE
+// ═══════════════════════════════════════════════════════════════
+let apiBase='',patientHistory=[],activeAlerts=[],alertId=1,cubeVisible=false;
+const RC={SAFE:'var(--safe)',WATCH:'var(--watch)',MODERATE:'var(--moderate)',HIGH:'var(--high)',CRITICAL:'var(--critical)'};
+const RICO={SAFE:'✅',WATCH:'⚠️',MODERATE:'🟡',HIGH:'🔴',CRITICAL:'🚨'};
+const TM={RAPIDLY_FALLING:'⬇⬇ Rapid Drop',FALLING:'↓ Falling',STABLE:'→ Stable',RISING:'↑ Rising',RAPIDLY_RISING:'⬆⬆ Rapid Rise'};
+const PC=v=>{if(v==null)return'var(--t3)';if(v<54)return'var(--critical)';if(v<70)return'var(--high)';if(v<80)return'var(--watch)';if(v<=140)return'var(--safe)';return'var(--moderate)';};
+
+
+// ═══════════════════════════════════════════════════════════════
+// CONNECT / NAVIGATION
+// ═══════════════════════════════════════════════════════════════
+function setTab(el){document.querySelectorAll('.nav-tab').forEach(t=>t.classList.remove('active'));el.classList.add('active');}
+
+async function connectApp(){
+  const url=document.getElementById('api-url').value.trim().replace(/\/$/,'');
+  const btn=document.getElementById('conn-btn');const err=document.getElementById('conn-err');
+  if(!url){showErr('Please enter API URL');return;}
+  btn.disabled=true;btn.textContent='CONNECTING…';err.style.display='none';
+
+  // If opened as file://, skip the fetch (CORS blocked) and connect directly
+  if(window.location.protocol==='file:'){
+    showErr('');
+    try{
+      const r=await fetch(`${url}/health`,{signal:AbortSignal.timeout(4000)});
+      if(!r.ok)throw new Error(`HTTP ${r.status}`);
+      apiBase=url;
+      document.getElementById('connect-screen').style.display='none';
+      showLoading();
+      setTimeout(()=>{hideLoading();showApp();btn.disabled=false;btn.textContent='INITIALISE SYSTEM';},3200);
+    }catch(e){
+      showErr(`Tip: Open http://localhost:8000/app in browser instead of this file — avoids CORS. Launching demo mode.`);
+      setTimeout(()=>{
+        apiBase='DEMO';
+        document.getElementById('connect-screen').style.display='none';
+        showLoading();
+        setTimeout(()=>{hideLoading();showApp();btn.disabled=false;btn.textContent='INITIALISE SYSTEM';},3200);
+      },2200);
+    }
+    return;
+  }
+
+  try{
+    const r=await fetch(`${url}/health`,{signal:AbortSignal.timeout(5000)});
+    if(!r.ok)throw new Error(`HTTP ${r.status}`);
+    apiBase=url;
+    document.getElementById('connect-screen').style.display='none';
+    showLoading();
+    setTimeout(()=>{hideLoading();showApp();btn.disabled=false;btn.textContent='INITIALISE SYSTEM';},3200);
+  }catch(e){
+    showErr(`Cannot reach ${url} — ${e.message}. Launching in demo mode.`);
+    setTimeout(()=>{apiBase='DEMO';document.getElementById('connect-screen').style.display='none';showLoading();setTimeout(()=>{hideLoading();showApp();btn.disabled=false;btn.textContent='INITIALISE SYSTEM';},3200);},1800);
+  }
+}
+function showErr(msg){const e=document.getElementById('conn-err');e.textContent=msg;e.style.display='block';}
+function showLoading(){
+  const ld=document.getElementById('loading');ld.style.display='flex';
+  const steps=['ast1','ast2','ast3','ast4','ast5'];let i=0;
+  const iv=setInterval(()=>{
+    if(i>0)document.getElementById(steps[i-1]).classList.replace('active','done');
+    if(i<steps.length){document.getElementById(steps[i]).classList.add('active');i++;}
+    else{clearInterval(iv);}
+  },550);
+}
+function hideLoading(){document.getElementById('loading').style.display='none';}
+function showApp(){
+  document.getElementById('app').style.display='block';
+  document.getElementById('cube-widget').classList.add('active');
+  seedDefaultReminders();loadPatients();initTrendCharts();initTwinLive();
+  // Welcome voice
+  setTimeout(() => {
+    speakText('Insception system online. AI voice reminders are active. I will alert you when your health reminders are due.', 'routine');
+  }, 800);
+}
+function disconnect(){location.reload();}
+
+async function loadPatients(){
+  try{
+    let data;
+    if(apiBase==='DEMO'){data=getDemoPatients();}
+    else{const r=await fetch(`${apiBase}/api/patients/`);data=await r.json();}
+    patientHistory=data;renderDash(data);data.forEach(p=>generateSmartReminders(p));
+  }catch(e){renderDash([]);}
+}
+function getDemoPatients(){
+  return[
+    {patient_id:'PT-001',patient_name:'Arjun Sharma',age:45,diabetes_type:'type_2',risk_level:'CRITICAL',risk_score:87,analysis:{risk_level:'CRITICAL',risk_score:87,clinical_summary:'Critically low glucose with rapid drop trend. Insulin peak coinciding with extended fast.',score_breakdown:{predicted_glucose_30min:58,predicted_glucose_60min:44,glucose_trend:'RAPIDLY_FALLING',time_to_hypo_minutes:22,total_risk_score:87,components:[{factor:'Glucose Level',contribution:45,weight:.35,weighted_risk:15.7,status:'CRITICAL',clinical_note:'54 mg/dL — in clinical hypoglycaemia range'},{factor:'Glucose Trend',contribution:70,weight:.25,weighted_risk:17.5,status:'HIGH',clinical_note:'Rapid fall of 2.3 mg/min'},{factor:'Insulin Activity',contribution:80,weight:.20,weighted_risk:16,status:'HIGH',clinical_note:'Peak action window active'},{factor:'Meal Status',contribution:90,weight:.15,weighted_risk:13.5,status:'CRITICAL',clinical_note:'Fasting for 6+ hours'}],score_explanation:'Critical: hypoglycaemia imminent within 22 minutes. Immediate glucose intake required.',alert_message:'CRITICAL: Patient approaching severe hypoglycaemia. Act NOW.'},kpis:[{icon:'🩸',label:'Glucose',value:62,unit:'mg/dL',trend:'↓↓',color:'var(--critical)'},{icon:'⏱',label:'Time to Hypo',value:22,unit:'min',trend:'!',color:'var(--critical)'},{icon:'📉',label:'Drop Rate',value:'2.3',unit:'mg/min',trend:'⬇',color:'var(--high)'},{icon:'💉',label:'Insulin Peak',value:'Active',unit:'',trend:'↑',color:'var(--violet)'}],interventions:[{priority:'IMMEDIATE',action:'Consume 15–20g fast-acting glucose',reason:'Glucose dropping rapidly toward hypoglycaemia',timeframe:'Right now'},{priority:'URGENT',action:'Notify emergency contact',reason:'Risk of unconsciousness if untreated',timeframe:'Within 5 minutes'},{priority:'URGENT',action:'Reduce next insulin dose',reason:'Current dose excessive for fasting state',timeframe:'Next dose'},{priority:'ROUTINE',action:'Continuous glucose monitoring',reason:'High-risk period requires vigilance',timeframe:'Next 2 hours'}],dawn_phenomenon_detected:false,somogyi_effect_detected:true,post_exercise_risk:false,anomalies:[{name:'Rapid Glucose Drop',detail:'2.3 mg/dL/min decline — clinical emergency threshold',severity:'CRITICAL'},{name:'Somogyi Effect',detail:'Post-hypoglycaemic rebound pattern detected',severity:'HIGH'}],timeline:[{time:'System',event:'ValidationAgent: Input validated. 1 warning.',color:'green'},{time:'System',event:'MonitoringAgent: Risk score computed — 87/100 CRITICAL',color:'red'},{time:'System',event:'PredictionAgent: Hypo in 22 minutes predicted',color:'red'},{time:'System',event:'AlertAgent: IMMEDIATE interventions assigned',color:'orange'},{time:'System',event:'ContextAgent: Somogyi effect layered into analysis',color:'blue'}]}},
+    {patient_id:'PT-002',patient_name:'Priya Patel',age:38,diabetes_type:'type_1',risk_level:'WATCH',risk_score:35,analysis:{risk_level:'WATCH',risk_score:35,clinical_summary:'Glucose stable post-meal. Mild watch due to Type 1 variability.',score_breakdown:{predicted_glucose_30min:105,predicted_glucose_60min:98,glucose_trend:'STABLE',time_to_hypo_minutes:null,total_risk_score:35,components:[],score_explanation:'Stable glucose trend. Continue monitoring.',alert_message:null},kpis:[],interventions:[{priority:'PREVENTIVE',action:'Continue current regimen',reason:'Glucose well-controlled',timeframe:'Ongoing'}],dawn_phenomenon_detected:true,somogyi_effect_detected:false,post_exercise_risk:false,anomalies:[],timeline:[]}},
+    {patient_id:'PT-003',patient_name:'Ravi Kumar',age:62,diabetes_type:'type_2',risk_level:'HIGH',risk_score:68,analysis:{risk_level:'HIGH',risk_score:68,clinical_summary:'Post-exercise glucose decline with active sulfonylurea. High risk for delayed hypoglycaemia.',score_breakdown:{predicted_glucose_30min:76,predicted_glucose_60min:65,glucose_trend:'FALLING',time_to_hypo_minutes:55,total_risk_score:68,components:[],score_explanation:'High risk: glucose falling with medication active.',alert_message:'HIGH RISK: Monitor closely. Snack recommended within 30 minutes.'},kpis:[],interventions:[{priority:'URGENT',action:'15g carbohydrate snack',reason:'Post-exercise + sulfonylurea combination',timeframe:'Within 30 minutes'}],dawn_phenomenon_detected:false,somogyi_effect_detected:false,post_exercise_risk:true,anomalies:[],timeline:[]}}
+  ];
+}
+
+function riskStyle(rl){return{SAFE:['bg-safe','var(--safe)'],WATCH:['bg-watch','var(--watch)'],MODERATE:['bg-mod','var(--moderate)'],HIGH:['bg-high','var(--high)'],CRITICAL:['bg-crit','var(--critical)']}[rl]||['bg-safe','var(--safe)'];}
+
+function renderDash(patients){
+  document.getElementById('dash-sub').textContent=`${patients.length} patients monitored · ${new Date().toLocaleTimeString()}`;
+  document.getElementById('st-total').textContent=patients.length;
+  document.getElementById('st-crit').textContent=patients.filter(p=>(p.risk_level||'').toUpperCase()==='CRITICAL').length;
+  document.getElementById('st-high').textContent=patients.filter(p=>(p.risk_level||'').toUpperCase()==='HIGH').length;
+  document.getElementById('st-safe').textContent=patients.filter(p=>(p.risk_level||'').toUpperCase()==='SAFE').length;
+  const body=document.getElementById('pt-body');
+  if(!patients.length){body.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--t3);padding:48px;font-family:var(--fm);font-size:12px;">No patients yet. Run an analysis first.</td></tr>';return;}
+  body.innerHTML='';
+  patients.forEach(p=>{
+    const rl=(p.risk_level||'SAFE').toUpperCase();const[rbg,rc]=riskStyle(rl);
+    const g=p.analysis?.score_breakdown?.predicted_glucose_30min||p.vitals?.glucose_mg_dl||'—';
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="font-weight:600;">${p.patient_name}</td><td style="font-family:var(--fm);font-size:11px;color:var(--t2);">${p.patient_id}</td><td style="font-family:var(--fm);">${g}<span style="color:var(--t3);font-size:10px;"> mg/dL</span></td><td><span class="rbadge ${rbg}">${rl}</span></td><td style="font-family:var(--fm);color:${rc}">${(p.risk_score||p.analysis?.risk_score||0).toFixed(0)}/100</td><td><button class="pt-row-btn" onclick="viewDetail('${p.patient_id}')">View →</button></td>`;
+    body.appendChild(tr);
+    // Check for critical — auto alert
+    if(rl==='CRITICAL'||rl==='HIGH'){
+      const msg=p.analysis?.score_breakdown?.alert_message||`${rl} risk detected for ${p.patient_name}`;
+      addAlert(rl,p.patient_name,p.patient_id,p.risk_score||p.analysis?.risk_score||0,msg);
+    }
+  });
+}
+
+function addAlert(level,patient,patientId,score,message){
+  if(activeAlerts.find(a=>a.patientId===patientId&&!a.dismissed))return;
+  activeAlerts.push({id:alertId++,level,patient,patientId,score,message,time:new Date().toLocaleTimeString(),dismissed:false});
+  renderAlerts();
+}
+
+function navigate(view){
+  ['dash','analysis','twin','detail','trend'].forEach(v=>{
+    const el=document.getElementById('view-'+v);if(el){el.classList.remove('active');el.style.display='none';}
+  });
+  const target=document.getElementById('view-'+view);
+  if(target){target.classList.add('active');target.style.display=view==='dash'?'grid':view==='analysis'?'grid':'block';}
+  document.getElementById('bc1').style.color=view==='dash'?'var(--sky)':'var(--t2)';
+  const bc2=document.getElementById('bc2'),sep=document.getElementById('bc-sep');
+  if(view!=='dash'){bc2.textContent={analysis:'Analysis',twin:'Digital Twin',detail:'Patient Detail',trend:'Trend Analysis'}[view]||view;bc2.style.display='';sep.style.display='';}
+  else{bc2.style.display='none';sep.style.display='none';}
+  if(view==='trend')drawTrendCharts();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ANALYSIS / API
+// ═══════════════════════════════════════════════════════════════
+function _mapMeal(v){return{fasting:'fasting',pre_meal:'pre_meal',post_meal:'post_meal_1h',post_meal_late:'post_meal_3h'}[v]||'fasting';}
+function _mapExercise(v){return{none:'none',light:'light',moderate:'moderate',intense:'intense',post_exercise:'post_exercise'}[v]||'none';}
+function _mapDiabetes(v){return{type_1:'type1',type_2:'type2',gestational:'gestational',lada:'lada',mody:'mody',prediabetes:'prediabetes'}[v]||'type2';}
+function buildPayload(){
+  const g=+document.getElementById('f-glucose').value,g1=+document.getElementById('f-glucose-1h').value||null,g2=+document.getElementById('f-glucose-2h').value||null;
+  return{patient:{name:document.getElementById('f-name').value||'Patient',patient_id:document.getElementById('f-id').value||'PT-'+Date.now(),age:+document.getElementById('f-age').value||45,diabetes_type:_mapDiabetes(document.getElementById('f-type').value)},vitals:{glucose_mg_dl:g,glucose_1h_ago_mg_dl:g1,glucose_2h_ago_mg_dl:g2,hba1c_percent:+document.getElementById('f-hba1c').value||null,heart_rate_bpm:+document.getElementById('f-hr').value||null,systolic_bp:+document.getElementById('f-sys').value||null,diastolic_bp:+document.getElementById('f-dia').value||null},lifestyle:{meal_status:_mapMeal(document.getElementById('f-meal').value),exercise_status:_mapExercise(document.getElementById('f-exercise').value),sleep_hours:+document.getElementById('f-sleep').value||null,stress_level:+document.getElementById('f-stress').value||null,recent_hypo_episode:document.getElementById('f-hypo').checked,alcohol_consumed:document.getElementById('f-alc').checked,cgm_active:document.getElementById('f-cgm').checked},medications:{insulin_type:(()=>{const v=document.getElementById('f-insulin').value;return v===''||v==='pump'?null:v;})(),insulin_dose_units:+document.getElementById('f-dose').value||null,minutes_since_insulin:+document.getElementById('f-given').value||null,on_sulfonylurea:document.getElementById('f-sulf').checked,on_metformin:document.getElementById('f-met').checked}};
+}
+
+function animateAgentNodes(step){
+  ['agn1','agn2','agn3','agn4','agn5'].forEach((id,i)=>{
+    const el=document.getElementById(id);
+    if(i<step)el.classList.add('done');
+    else if(i===step)el.classList.add('active');
+    else{el.classList.remove('active','done');}
+  });
+}
+
+async function runAnalysis(){
+  const g=document.getElementById('f-glucose').value;
+  if(!g){alert('Please enter glucose level');return;}
+  const btn=document.getElementById('run-btn');btn.disabled=true;btn.textContent='⏳ AGENTS RUNNING…';
+  document.getElementById('empty-state').style.display='none';document.getElementById('results').style.display='none';
+  let step=0;const agIv=setInterval(()=>{if(step<5){animateAgentNodes(step);step++;}else clearInterval(agIv);},500);
+  try{
+    let data;
+    if(apiBase==='DEMO'){await new Promise(r=>setTimeout(r,2600));data=buildDemoResult();}
+    else{const r=await fetch(`${apiBase}/api/patients/analyse`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(buildPayload())});data=await r.json();}
+    clearInterval(agIv);animateAgentNodes(5);
+    patientHistory=patientHistory.filter(p=>p.patient_id!==data.patient_id);
+    patientHistory.unshift(data);renderDash(patientHistory);renderResults(data);generateSmartReminders(data);
+    if((data.risk_level||'').toUpperCase()==='CRITICAL'||(data.risk_level||'').toUpperCase()==='HIGH'){triggerEmergencyAlert(data);}
+  }catch(e){clearInterval(agIv);alert('Analysis failed: '+e.message);}
+  btn.disabled=false;btn.textContent='▶ RUN ANALYSIS';
+}
+
+function buildDemoResult(){
+  const g=+document.getElementById('f-glucose').value||95;const g1=+document.getElementById('f-glucose-1h').value||110;const g2=+document.getElementById('f-glucose-2h').value||125;
+  const trend=g<g1?(g<g1-15?'RAPIDLY_FALLING':'FALLING'):(g>g1+10?'RISING':'STABLE');
+  const score=g<70?85:g<80?60:g<90?35:20;
+  const p30=Math.max(40,g+(g-g1)/2);const p60=Math.max(35,g+(g-g1));
+  const timeToHypo=g<70?0:trend.includes('FALLING')?Math.round((g-70)/Math.abs((g-g1)/60)||60):null;
+  const rl=score>80?'CRITICAL':score>60?'HIGH':score>40?'MODERATE':score>20?'WATCH':'SAFE';
+  const name=document.getElementById('f-name').value||'Patient';
+  const pid=document.getElementById('f-id').value||'PT-NEW';
+  return{patient_id:pid,patient_name:name,age:+document.getElementById('f-age').value||45,diabetes_type:document.getElementById('f-type').value,risk_level:rl,risk_score:score,timestamp:new Date().toISOString(),analysis:{risk_level:rl,risk_score:score,clinical_summary:`${rl} risk detected. Glucose ${g} mg/dL with ${TM[trend]||trend} trend. AI-generated summary based on 5-agent pipeline analysis.`,score_breakdown:{predicted_glucose_30min:Math.round(p30),predicted_glucose_60min:Math.round(p60),glucose_trend:trend,time_to_hypo_minutes:timeToHypo,total_risk_score:score,alert_message:rl==='CRITICAL'?`CRITICAL: Severe hypoglycaemia risk. Act within ${timeToHypo||5} minutes.`:rl==='HIGH'?'HIGH RISK: Glucose declining. Snack recommended.':null,components:[{factor:'Glucose Level',contribution:g<70?90:g<80?55:g<90?30:15,weight:.35,weighted_risk:(g<70?90:g<80?55:30)*.35,status:g<70?'CRITICAL':g<80?'HIGH':'MODERATE',clinical_note:`Current glucose ${g} mg/dL`},{factor:'Glucose Trend',contribution:trend.includes('RAPIDLY')?75:trend.includes('FALL')?50:20,weight:.25,weighted_risk:(trend.includes('RAPIDLY')?75:50)*.25,status:trend.includes('RAPIDLY')?'HIGH':'MODERATE',clinical_note:`Trend: ${TM[trend]||trend}`},{factor:'Insulin Activity',contribution:document.getElementById('f-dose').value?60:10,weight:.20,weighted_risk:document.getElementById('f-dose').value?12:2,status:document.getElementById('f-dose').value?'HIGH':'SAFE',clinical_note:'Based on insulin dose and timing'},{factor:'Lifestyle Factors',contribution:document.getElementById('f-hypo').checked?70:document.getElementById('f-alc').checked?50:20,weight:.20,weighted_risk:20,status:'MODERATE',clinical_note:'Exercise and meal status considered'}],score_explanation:`Risk score: ${score}/100 — ${rl}`},kpis:[{icon:'🩸',label:'Glucose Now',value:g,unit:'mg/dL',trend:trend.includes('FALL')?'↓':'→',color:PC(g)},{icon:'🔮',label:'In 30 Min',value:Math.round(p30),unit:'mg/dL',trend:'→',color:PC(p30)},{icon:'🔮',label:'In 60 Min',value:Math.round(p60),unit:'mg/dL',trend:'→',color:PC(p60)},{icon:'📊',label:'Risk Score',value:score,unit:'/100',trend:'',color:RC[rl]||'var(--sky)'}],interventions:rl==='CRITICAL'?[{priority:'IMMEDIATE',action:'Consume 15–20g fast glucose',reason:'Severe hypo imminent',timeframe:'NOW'},{priority:'URGENT',action:'Notify family/doctor',reason:'Emergency risk',timeframe:'5 min'}]:rl==='HIGH'?[{priority:'URGENT',action:'10–15g carbohydrate snack',reason:'Glucose declining',timeframe:'30 minutes'},{priority:'ROUTINE',action:'Glucose recheck',reason:'Monitor trajectory',timeframe:'20 minutes'}]:[{priority:'PREVENTIVE',action:'Continue monitoring',reason:'Stable but watchful',timeframe:'Ongoing'}],dawn_phenomenon_detected:false,somogyi_effect_detected:false,post_exercise_risk:document.getElementById('f-exercise').value==='post_exercise',anomalies:trend==='RAPIDLY_FALLING'?[{name:'Rapid Glucose Drop',detail:'Glucose falling faster than 2 mg/dL/min',severity:'HIGH'}]:[],timeline:[{time:'System',event:'ValidationAgent: Input validated',color:'green'},{time:'System',event:`MonitoringAgent: Risk score ${score}/100`,color:'blue'},{time:'System',event:`PredictionAgent: 30min=${Math.round(p30)} 60min=${Math.round(p60)}`,color:'blue'},{time:'System',event:`AlertAgent: Level=${rl}`,color:'orange'},{time:'System',event:'ContextAgent: XAI synthesis complete',color:'green'}]}};
+}
+
+function triggerEmergencyAlert(data){
+  const rl=(data.risk_level||'HIGH').toUpperCase();
+  addAlert(rl,data.patient_name,data.patient_id,data.risk_score,`🚨 ${rl}: ${data.analysis?.score_breakdown?.alert_message||'Emergency detected'}. Location shared with contacts.`);
+  document.getElementById('alert-icon-btn').textContent='🔔❗';
+  // Voice alert
+  if('speechSynthesis' in window){const u=new SpeechSynthesisUtterance(`Alert! ${rl} risk detected for ${data.patient_name}. Immediate action required.`);u.rate=1.1;window.speechSynthesis.speak(u);}
+}
+
+function triggerEmergencyDemo(){
+  const data={patient_id:'PT-DEMO',patient_name:'Demo Patient',risk_level:'CRITICAL',risk_score:91,analysis:{score_breakdown:{alert_message:'CRITICAL: Severe hypoglycaemia. Emergency contacts notified. Location shared.'}}};
+  triggerEmergencyAlert(data);openAlerts();
+}
+
+async function runQuickTriage(){
+  const g=document.getElementById('f-glucose').value;if(!g){alert('Enter glucose level');return;}
+  const btn=document.querySelector('.run-btn[onclick="runQuickTriage()"]');btn.disabled=true;btn.textContent='⏳ TRIAGING…';
+  await new Promise(r=>setTimeout(r,800));
+  const data=buildDemoResult();renderResults(data);
+  btn.disabled=false;btn.textContent='⚡ QUICK TRIAGE';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RESULTS RENDERING
+// ═══════════════════════════════════════════════════════════════
+function renderResults(data){
+  document.getElementById('empty-state').style.display='none';
+  document.getElementById('results').style.display='block';
+  const ts=new Date(data.timestamp||Date.now()).toLocaleString('en-GB',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  document.getElementById('res-ts').textContent=ts;
+  document.getElementById('res-chip').textContent=`${data.patient_id} · ${data.patient_name}`;
+  const an=data.analysis,sc=an.score_breakdown;
+  const grid=document.getElementById('results-grid');grid.innerHTML='';
+  grid.appendChild(mkHero(data,an,sc));
+  if(sc.alert_message)grid.appendChild(mkAlert(sc));
+  grid.appendChild(mkXAI(sc,an));
+  grid.appendChild(mkKPI(an.kpis,an));
+  grid.appendChild(mkTicker(an));
+  const tc=document.createElement('div');tc.className='two-col';tc.appendChild(mkBreakdown(sc));tc.appendChild(mkPredictions(sc,an));grid.appendChild(tc);
+  if(an.anomalies?.length||an.timeline?.length){const tc2=document.createElement('div');tc2.className='two-col';tc2.appendChild(mkAnomalies(an.anomalies));tc2.appendChild(mkTimeline(an.timeline));grid.appendChild(tc2);}
+  if(an.interventions?.length)grid.appendChild(mkInterventions(an.interventions));
+  grid.appendChild(mkSchedule(an,sc,data));
+  if(an.clinical_summary)grid.appendChild(mkAI(an));
+  document.getElementById('right-panel').scrollTo({top:0,behavior:'smooth'});
+}
+
+function mkHero(data,an,sc){
+  const rl=(data.risk_level||an.risk_level||'SAFE').toUpperCase();const rs=data.risk_score||an.risk_score||0;
+  const col=RC[rl]||RC.SAFE;const hn=rl==='CRITICAL'?'rgba(220,38,38,.5)':rl==='HIGH'?'rgba(244,63,94,.4)':rl==='MODERATE'?'rgba(249,115,22,.35)':'rgba(56,189,248,.08)';
+  const[rbg,rc]=riskStyle(rl);
+  const el=document.createElement('div');el.className='risk-hero';el.style.setProperty('--hn',hn);
+  el.innerHTML=`<div class="rh-inner"><div id="gc-wrap"${rl==='CRITICAL'?' class="crit-p"':''}><canvas id="gc" width="160" height="160"></canvas></div><div class="ri"><div class="rbg badge ${rbg}" style="color:${rc}">${RICO[rl]||'✅'} ${rl} RISK</div><div class="rn">${data.patient_name||'Patient'}</div><div class="rs">${an.clinical_summary||sc.score_explanation||'—'}</div>${an.dawn_phenomenon_detected||an.somogyi_effect_detected||an.post_exercise_risk?`<div class="rtags">${an.dawn_phenomenon_detected?'<span class="rtag" style="background:rgba(249,115,22,.1);color:var(--moderate);border:1px solid rgba(249,115,22,.2)">🌅 Dawn Phenomenon</span>':''}${an.somogyi_effect_detected?'<span class="rtag" style="background:rgba(249,115,22,.1);color:var(--moderate);border:1px solid rgba(249,115,22,.2)">🔄 Somogyi Effect</span>':''}${an.post_exercise_risk?'<span class="rtag" style="background:rgba(56,189,248,.1);color:var(--sky);border:1px solid rgba(56,189,248,.2)">🏃 Post-Exercise</span>':''}</div>`:''}</div><div class="rm">${sc.glucose_trend?`<div class="rms"><div class="rms-v" style="color:${col};font-size:16px">${TM[sc.glucose_trend]||sc.glucose_trend}</div><div class="rms-l">GLUCOSE TREND</div></div>`:''}${sc.time_to_hypo_minutes!=null?`<div class="rms"><div class="rms-v" style="color:${sc.time_to_hypo_minutes<30?'var(--critical)':sc.time_to_hypo_minutes<60?'var(--high)':'var(--watch)'}">${sc.time_to_hypo_minutes===0?'NOW':Math.round(sc.time_to_hypo_minutes)}<span style="font-size:14px">m</span></div><div class="rms-l">TIME TO HYPO</div></div>`:''}</div></div>`;
+  requestAnimationFrame(()=>buildGauge(rs,rl));return el;
+}
+
+function buildGauge(score,rl){
+  const cv=document.getElementById('gc');if(!cv)return;
+  const ctx=cv.getContext('2d');const cx=80,cy=80,R=68,S=score/100;
+  const col=RC[rl]||RC.SAFE;const col2=col.replace('var(--','').replace(')','');
+  const colors={safe:'#34d399',watch:'#fbbf24',moderate:'#f97316',high:'#f43f5e',critical:'#dc2626'};const c=colors[col2]||'#38bdf8';
+  ctx.clearRect(0,0,160,160);
+  ctx.beginPath();ctx.arc(cx,cy,R,Math.PI*.75,Math.PI*2.25);ctx.strokeStyle='rgba(255,255,255,.05)';ctx.lineWidth=10;ctx.lineCap='round';ctx.stroke();
+  const grd=ctx.createLinearGradient(0,0,160,160);grd.addColorStop(0,'#38bdf8');grd.addColorStop(1,c);
+  ctx.beginPath();ctx.arc(cx,cy,R,Math.PI*.75,Math.PI*.75+S*Math.PI*1.5);ctx.strokeStyle=grd;ctx.lineWidth=10;ctx.lineCap='round';ctx.stroke();
+  ctx.shadowBlur=20;ctx.shadowColor=c;ctx.beginPath();ctx.arc(cx,cy,R,Math.PI*.75+S*Math.PI*1.5-.01,Math.PI*.75+S*Math.PI*1.5+.01);ctx.strokeStyle=c;ctx.lineWidth=14;ctx.stroke();ctx.shadowBlur=0;
+  ctx.fillStyle='#fff';ctx.font='bold 26px Cormorant Garamond, serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(Math.round(score),cx,cy-8);
+  ctx.fillStyle='rgba(255,255,255,.4)';ctx.font='10px DM Mono, monospace';ctx.fillText('/100',cx,cy+12);
+  ctx.fillStyle=c;ctx.font='bold 10px DM Mono, monospace';ctx.fillText(rl,cx,cy+28);
+}
+
+function mkXAI(sc,an){
+  const el=document.createElement('div');el.className='xai-box';
+  const reasons=[];
+  if(sc.components?.length){sc.components.forEach(c=>{if(c.contribution>40)reasons.push({text:c.factor,note:c.clinical_note,val:`${c.contribution.toFixed(0)}% contribution`});});}
+  if(sc.glucose_trend?.includes('FALLING'))reasons.push({text:'Falling glucose trend',note:'Rapid downward trajectory increases imminent risk',val:TM[sc.glucose_trend]});
+  if(sc.time_to_hypo_minutes!=null&&sc.time_to_hypo_minutes<60)reasons.push({text:'Predicted hypoglycaemia',note:`Estimated ${Math.round(sc.time_to_hypo_minutes)} minutes until clinical threshold`,val:`${Math.round(sc.time_to_hypo_minutes)} min`});
+  if(an.somogyi_effect_detected)reasons.push({text:'Somogyi Effect active',note:'Post-hypoglycaemic rebound pattern elevates overall risk',val:'Detected'});
+  if(!reasons.length)reasons.push({text:'All factors within normal range',note:'No single factor dominates risk calculation',val:'Low risk'});
+  el.innerHTML=`<div class="xai-title">🔬 XAI — WHY IS THIS THE RISK SCORE?</div>${reasons.map(r=>`<div class="xai-item"><div class="xai-dot"></div><div class="xai-text"><strong>${r.text}</strong> — ${r.note} <span class="xai-value">[${r.val}]</span></div></div>`).join('')}`;
+  return el;
+}
+
+function mkKPI(kpis,an){
+  const el=document.createElement('div');el.className='kpi-g';
+  const items=kpis?.length?kpis.slice(0,8):[{icon:'🩸',label:'Predicted 30m',value:an.score_breakdown?.predicted_glucose_30min||'—',unit:'mg/dL',trend:'→',color:'var(--sky)'}];
+  items.forEach(k=>{const col=k.color?.startsWith('#')||k.color?.startsWith('var')?k.color:'var(--sky)';el.innerHTML+=`<div class="kc" style="--cc:${col}"><div class="kct"><div class="kci">${k.icon||'📊'}</div><div class="ktr">${k.trend||'→'}</div></div><div class="kv" style="color:${col}">${k.value||'—'}<span class="ku">${k.unit||''}</span></div><div class="kl">${k.label}</div></div>`;});
+  return el;
+}
+function mkTicker(an){
+  const sc=an.score_breakdown;const el=document.createElement('div');el.className='ticker';
+  const items=an.info_cards?.length?an.info_cards:[{icon:'🔮',label:'PRED 30MIN',value:sc?.predicted_glucose_30min?`${sc.predicted_glucose_30min} mg/dL`:'—'},{icon:'🔮',label:'PRED 60MIN',value:sc?.predicted_glucose_60min?`${sc.predicted_glucose_60min} mg/dL`:'—'},{icon:'⏱',label:'TIME TO HYPO',value:sc?.time_to_hypo_minutes!=null?(sc.time_to_hypo_minutes===0?'NOW':`${Math.round(sc.time_to_hypo_minutes)} MIN`):'NO RISK'},{icon:'📈',label:'RISK SCORE',value:`${Math.round(sc?.total_risk_score||0)}/100`},{icon:'↕',label:'TREND',value:TM[sc?.glucose_trend]||'STABLE'}];
+  items.forEach((t,i)=>{if(i>0)el.innerHTML+='<div class="tdv"></div>';el.innerHTML+=`<div class="ti"><span class="tic">${t.icon}</span><span class="til">${t.label}</span><span class="tiv">${t.value}</span></div>`;});
+  return el;
+}
+function mkBreakdown(sc){
+  const el=document.createElement('div');el.className='dc2';el.innerHTML='<div class="ct">Risk Score Breakdown</div>';
+  if(!sc.components?.length){el.innerHTML+='<div style="color:var(--t3);font-size:12px;font-family:var(--fm);">No breakdown available</div>';return el;}
+  sc.components.forEach(c=>{const col=RC[c.status?.toUpperCase()]||RC.SAFE;el.innerHTML+=`<div class="bi"><div class="bh"><span class="bf">${c.factor}</span><span class="bs">${c.contribution.toFixed(0)}×${(c.weight*100).toFixed(0)}% = <b style="color:${col}">${c.weighted_risk.toFixed(1)}</b></span></div><div class="bb"><div class="bfill" style="width:${Math.min(100,c.contribution)}%;background:${col}"></div></div><div class="bn">${c.clinical_note}</div></div>`;});
+  const rl=(sc.risk_level||'SAFE').toUpperCase();el.innerHTML+=`<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--rim);display:flex;justify-content:space-between;align-items:center"><span style="font-family:var(--fm);font-size:10px;letter-spacing:2px;color:var(--t2)">TOTAL</span><span style="font-family:var(--fd);font-size:26px;font-weight:800;color:${RC[rl]}">${sc.total_risk_score.toFixed(1)}<span style="font-size:12px;color:var(--t3)"> /100</span></span></div>`;
+  return el;
+}
+function mkPredictions(sc,an){
+  const el=document.createElement('div');el.className='dc2';
+  const g=document.getElementById('f-glucose')?.value||'—';
+  el.innerHTML=`<div class="ct">Glucose Predictions</div><div class="pg"><div class="pc"><div class="pl">CURRENT</div><div class="pv" style="color:var(--sky)">${g}</div><div class="pu">mg/dL</div></div><div class="pc"><div class="pl">IN 30 MIN</div><div class="pv" style="color:${PC(sc.predicted_glucose_30min)}">${sc.predicted_glucose_30min??'—'}</div><div class="pu">mg/dL</div></div><div class="pc"><div class="pl">IN 60 MIN</div><div class="pv" style="color:${PC(sc.predicted_glucose_60min)}">${sc.predicted_glucose_60min??'—'}</div><div class="pu">mg/dL</div></div></div>`;
+  const pts=[];
+  const g2=+document.getElementById('f-glucose-2h')?.value,g1h=+document.getElementById('f-glucose-1h')?.value,gc=+g;
+  if(g2)pts.push({t:-120,v:g2});if(g1h)pts.push({t:-60,v:g1h});if(gc)pts.push({t:0,v:gc});
+  if(sc.predicted_glucose_30min)pts.push({t:30,v:sc.predicted_glucose_30min});if(sc.predicted_glucose_60min)pts.push({t:60,v:sc.predicted_glucose_60min});
+  if(pts.length>=2)el.innerHTML+=buildChart(pts);
+  el.innerHTML+=`<div style="margin-top:12px">${sc.time_to_hypo_minutes!=null?`<div style="padding:12px;background:rgba(220,38,38,.07);border:1px solid rgba(220,38,38,.2);border-radius:6px;font-size:12px;font-family:var(--fm)">⏱ TIME TO HYPO: <b style="color:${sc.time_to_hypo_minutes<30?'var(--critical)':'var(--high)'}">${sc.time_to_hypo_minutes===0?'NOW — IN HYPO RANGE':Math.round(sc.time_to_hypo_minutes)+' MINUTES'}</b></div>`:'<div style="padding:12px;background:rgba(52,211,153,.05);border:1px solid rgba(52,211,153,.15);border-radius:6px;font-size:11px;font-family:var(--fm);color:var(--mint)">✓ No hypoglycaemia predicted</div>'}</div>`;
+  return el;
+}
+function buildChart(pts){
+  const W=340,H=130,pad={l:28,r:12,t:10,b:20};const iW=W-pad.l-pad.r,iH=H-pad.t-pad.b;
+  const vs=pts.map(p=>p.v),ts=pts.map(p=>p.t);const minV=Math.min(...vs,54)-10,maxV=Math.max(...vs,180)+10;const minT=Math.min(...ts),maxT=Math.max(...ts);
+  const tx=t=>pad.l+((t-minT)/(maxT-minT||1))*iW;const ty=v=>pad.t+iH-((v-minV)/(maxV-minV||1))*iH;
+  const pth=pts.map((p,i)=>`${i===0?'M':'L'}${tx(p.t).toFixed(1)},${ty(p.v).toFixed(1)}`).join(' ');
+  const area=pth+` L${tx(maxT).toFixed(1)},${(pad.t+iH).toFixed(1)} L${tx(minT).toFixed(1)},${(pad.t+iH).toFixed(1)} Z`;
+  const pred=pts.filter(p=>p.t>0);const lh=pts.filter(p=>p.t<=0);const lastH=lh[lh.length-1]||pts[0];
+  const prPth=pred.length?`M${tx(lastH.t).toFixed(1)},${ty(lastH.v).toFixed(1)} `+pred.map(p=>`L${tx(p.t).toFixed(1)},${ty(p.v).toFixed(1)}`).join(' '):'';
+  const hypoY=ty(70);const normY=ty(140);
+  return`<div class="chart-w" style="margin-top:14px"><svg viewBox="0 0 ${W} ${H}" style="overflow:visible;width:100%"><defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38bdf8" stop-opacity=".3"/><stop offset="1" stop-color="#38bdf8" stop-opacity="0"/></linearGradient></defs><line x1="${pad.l}" y1="${hypoY.toFixed(1)}" x2="${W-pad.r}" y2="${hypoY.toFixed(1)}" stroke="rgba(220,38,38,.3)" stroke-width="1" stroke-dasharray="4,3"/><line x1="${pad.l}" y1="${normY.toFixed(1)}" x2="${W-pad.r}" y2="${normY.toFixed(1)}" stroke="rgba(52,211,153,.2)" stroke-width="1" stroke-dasharray="4,3"/><text x="${pad.l-2}" y="${hypoY-3}" fill="rgba(220,38,38,.6)" font-size="8" text-anchor="end" font-family="DM Mono">70</text><text x="${pad.l-2}" y="${normY-3}" fill="rgba(52,211,153,.5)" font-size="8" text-anchor="end" font-family="DM Mono">140</text><path d="${area}" fill="url(#cg)"/><path d="${pth}" stroke="#38bdf8" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>${prPth?`<path d="${prPth}" stroke="#a78bfa" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,3"/>`:''}${pts.map(p=>`<circle cx="${tx(p.t).toFixed(1)}" cy="${ty(p.v).toFixed(1)}" r="4" fill="${p.t>0?'#a78bfa':'#38bdf8'}" stroke="${p.t>0?'#a78bfa':'#38bdf8'}" stroke-width="2"/>`).join('')}</svg></div>`;
+}
+function mkAlert(sc){
+  if(!sc.alert_message)return document.createElement('div');
+  const rl=(sc.risk_level||'WATCH').toUpperCase();const[rbg,rc]=riskStyle(rl);
+  const el=document.createElement('div');el.className=`alert-bar ${rbg}`;el.style.color=rc;
+  el.innerHTML=`<div style="font-size:24px;flex-shrink:0">${RICO[rl]||'⚠️'}</div><div style="color:var(--t1)">${sc.alert_message}</div>`;return el;
+}
+function mkAnomalies(anomalies){
+  const el=document.createElement('div');el.className='dc2';el.innerHTML='<div class="ct">Anomalies Detected</div>';
+  if(!anomalies?.length){el.innerHTML+='<div style="color:var(--t3);font-size:12px;font-family:var(--fm);padding:20px;text-align:center;">No anomalies detected</div>';return el;}
+  anomalies.forEach(a=>{const sev=a.severity?.toUpperCase()||'WATCH';const col=RC[sev]||RC.WATCH;el.innerHTML+=`<div class="an-item"><div class="an-ico" style="color:${col}">⚡</div><div><div class="an-name" style="color:${col}">${a.name}</div><div class="an-det">${a.detail}</div></div></div>`;});
+  return el;
+}
+function mkTimeline(timeline){
+  const el=document.createElement('div');el.className='dc2';el.innerHTML='<div class="ct">Agent Timeline</div>';
+  if(!timeline?.length){el.innerHTML+='<div style="color:var(--t3);font-size:12px;font-family:var(--fm);">No timeline data</div>';return el;}
+  timeline.forEach(t=>{const colMap={green:'var(--safe)',red:'var(--critical)',orange:'var(--moderate)',blue:'var(--sky)',yellow:'var(--watch)'};const c=colMap[t.color]||'var(--sky)';el.innerHTML+=`<div class="tl-item"><div class="tl-dot" style="background:${c}22;border-color:${c}44;color:${c}">•</div><div class="tl-body"><div class="tl-time">${t.time}</div><div class="tl-text">${t.event}</div></div></div>`;});
+  return el;
+}
+function mkInterventions(interventions){
+  const el=document.createElement('div');el.className='card';el.innerHTML='<div class="ct">Intervention Plan</div><div class="int-g">';
+  interventions.forEach(inv=>{const pp=(inv.priority||'').toLowerCase();const[bg,border,col]={immediate:['rgba(220,38,38,.1)','rgba(220,38,38,.4)','var(--critical)'],urgent:['rgba(244,63,94,.08)','rgba(244,63,94,.3)','var(--high)'],routine:['rgba(249,115,22,.07)','rgba(249,115,22,.2)','var(--moderate)'],preventive:['rgba(52,211,153,.06)','rgba(52,211,153,.2)','var(--safe)']}[pp]||['rgba(56,189,248,.06)','rgba(56,189,248,.2)','var(--sky)'];el.innerHTML+=`<div class="int-i" style="background:${bg};border-left-color:${col};border-color:${border}"><span class="int-p badge" style="background:${bg};color:${col};border-color:${border}">${inv.priority}</span><div class="int-a">${inv.action}</div><div class="int-r">${inv.reason}</div><div class="int-t">⏰ ${inv.timeframe}</div></div>`;});
+  el.innerHTML+='</div>';return el;
+}
+function mkSchedule(an,sc,data){
+  const el=document.createElement('div');el.className='card';el.innerHTML='<div class="ct">🗓️ SMART ADAPTIVE SCHEDULE — AI Generated for Today</div><div class="schedule-grid">';
+  const now=new Date();const h=now.getHours();
+  const schedule=[{t:'08:00',a:'Breakfast',n:'Low GI — 2 idli + egg white',ico:'🍳'},{t:'10:30',a:'Mid-Morning Snack',n:'Handful almonds, water',ico:'🥜'},{t:'13:00',a:'Lunch',n:'Dal rice, salad, curd',ico:'🍱'},{t:'15:00',a:'Brisk Walk',n:'20 min moderate walk',ico:'🚶'},{t:'17:00',a:'⚠️ Predicted Dip Snack',n:'Based on glucose trend — 10g carbs',ico:'⚡'},{t:'18:00',a:'Insulin Dose',n:'Evening dose as prescribed',ico:'💉'},{t:'20:00',a:'Dinner',n:'Chapati + sabzi + protein',ico:'🥗'},{t:'22:00',a:'Bedtime Check',n:'CGM reading before sleep',ico:'📊'}];
+  schedule.forEach(s=>{el.innerHTML+=`<div class="sch-item"><div class="sch-time">${s.t}</div><div class="sch-action">${s.a}</div><div class="sch-note">${s.n}</div><div class="sch-type">${s.ico}</div></div>`;});
+  el.innerHTML+='</div>';return el;
+}
+function mkAI(an){
+  const el=document.createElement('div');el.className='ai-box';
+  el.innerHTML=`<div class="ai-header"><div class="ai-badge">🤖 CLAUDE AI — CLINICAL SUMMARY</div></div><div class="ai-content">${an.clinical_summary}</div>`;
+  return el;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// ALERTS
+// ═══════════════════════════════════════════════════════════════
+function renderAlerts(){
+  const al=document.getElementById('alert-list');const undismissed=activeAlerts.filter(a=>!a.dismissed);
+  if(!undismissed.length){al.innerHTML='<div style="color:var(--t3);font-family:var(--fm);font-size:12px;text-align:center;padding:48px;">No active alerts.</div>';return;}
+  al.innerHTML='';
+  undismissed.forEach(alert=>{
+    const col=RC[alert.level]||'var(--sky)';const ico={CRITICAL:'🚨',HIGH:'🔴',MODERATE:'🟡',WATCH:'⚠️'}[alert.level]||'ℹ️';
+    const d=document.createElement('div');d.className='al-it';d.style.setProperty('--al-c',col);
+    d.innerHTML=`<div class="al-ico">${ico}</div><div class="al-body"><div class="al-title" style="color:${col}">${alert.level} Risk — ${alert.patient}</div><div class="al-msg">${alert.message}</div><div class="al-time">ID: ${alert.patientId} · Score: ${(alert.score||0).toFixed(0)}/100 · ${alert.time} · 📍 Location shared with emergency contacts</div></div><button class="al-dismiss" onclick="dismissAlertBtn(${alert.id})">Dismiss</button>`;
+    al.appendChild(d);
+  });
+  const count=undismissed.length;document.getElementById('alert-icon-btn').textContent=count>0?`🔔(${count})`:'🔔';
+}
+function dismissAlertBtn(id){const a=activeAlerts.find(x=>x.id===id);if(a)a.dismissed=true;renderAlerts();}
+function openAlerts(){renderAlerts();document.getElementById('alerts-modal').classList.add('open');}
+function closeAlerts(){document.getElementById('alerts-modal').classList.remove('open');}
+document.getElementById('alerts-modal').addEventListener('click',e=>{if(e.target===e.currentTarget)closeAlerts();});
+
+// ═══════════════════════════════════════════════════════════════
+// DIGITAL TWIN
+// ═══════════════════════════════════════════════════════════════
+function updateTwinLive(){
+  const g=+document.getElementById('tw-glucose').value;
+  const trend=+document.getElementById('tw-trend').value;
+  const insulin=+document.getElementById('tw-insulin').value;
+  const meal=+document.getElementById('tw-meal').value;
+  const exercise=+document.getElementById('tw-exercise').value;
+  const stress=+document.getElementById('tw-stress').value;
+  document.getElementById('tw-glucose-v').textContent=`${g} mg/dL`;
+  document.getElementById('tw-trend-v').textContent=`${trend>=0?'+':''}${trend}/min`;
+  document.getElementById('tw-insulin-v').textContent=`${insulin} units`;
+  document.getElementById('tw-meal-v').textContent=`${meal} min`;
+  document.getElementById('tw-exercise-v').textContent=['None','Very Light','Light','Moderate','Vigorous','Max'][Math.round(exercise/2)]||'Moderate';
+  document.getElementById('tw-stress-v').textContent=`${stress}/10`;
+  // Live prediction
+  const p30=Math.max(35,g+trend*30-(insulin>0?5:0)-(exercise>5?8:0)+(stress>7?5:0));
+  const p60=Math.max(35,g+trend*60-(insulin>0?8:0)-(exercise>5?12:0));
+  const score=g<70?85:g<80?65:g<90?40:g<100?25:15;
+  const rl=score>80?'CRITICAL':score>60?'HIGH':score>40?'MODERATE':score>20?'WATCH':'SAFE';
+  const col=RC[rl];
+  document.getElementById('twin-live-display').innerHTML=`
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
+      <div class="pc"><div class="pl">NOW</div><div class="pv" style="color:${PC(g)}">${g}</div><div class="pu">mg/dL</div></div>
+      <div class="pc"><div class="pl">+30 MIN</div><div class="pv" style="color:${PC(p30)}">${Math.round(p30)}</div><div class="pu">mg/dL</div></div>
+      <div class="pc"><div class="pl">+60 MIN</div><div class="pv" style="color:${PC(p60)}">${Math.round(p60)}</div><div class="pu">mg/dL</div></div>
+    </div>
+    <div style="text-align:center;padding:16px;background:${col}11;border:1px solid ${col}33;border-radius:8px;">
+      <div style="font-family:var(--fd);font-size:32px;font-weight:800;color:${col}">${score}</div>
+      <div style="font-family:var(--fm);font-size:11px;color:var(--t2);margin-top:4px;">/100 · ${rl} RISK</div>
+    </div>
+    ${g<70?'<div style="padding:12px;background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);border-radius:6px;font-size:12px;color:var(--critical);margin-top:12px;font-family:var(--fm)">🚨 CURRENT GLUCOSE IN HYPOGLYCAEMIA RANGE — EAT NOW</div>':trend<-1&&p30<75?`<div style="padding:12px;background:rgba(249,115,22,.08);border:1px solid rgba(249,115,22,.2);border-radius:6px;font-size:12px;color:var(--moderate);margin-top:12px;font-family:var(--fm)">⚠️ If patient skips meal → CRITICAL risk in ~${Math.round((g-70)/Math.abs(trend))} minutes</div>`:''}`;
+}
+function initTwinLive(){updateTwinLive();}
+function runTwinSimulation(){
+  const g=+document.getElementById('tw-glucose').value;const trend=+document.getElementById('tw-trend').value;
+  const insulin=+document.getElementById('tw-insulin').value;const exercise=+document.getElementById('tw-exercise').value;
+  document.getElementById('twin-full-result').style.display='block';
+  const tl=document.getElementById('twin-timeline');tl.innerHTML='';
+  const times=[0,15,30,45,60,90,120,180];
+  times.forEach(min=>{
+    const pred=Math.max(35,g+trend*min-(insulin>0?min/12:0)-(exercise>5?min/10:0));
+    const rl=pred<54?'CRITICAL':pred<70?'HIGH':pred<80?'MODERATE':pred<90?'WATCH':'SAFE';
+    const el=document.createElement('div');el.className=`ttp ${rl==='CRITICAL'?'danger':rl==='HIGH'||rl==='MODERATE'?'warn':'ok'}`;
+    el.innerHTML=`<div class="ttp-t">+${min} MIN</div><div class="ttp-v" style="color:${RC[rl]}">${Math.round(pred)}</div><div class="ttp-l" style="color:${RC[rl]}">${rl}</div>`;
+    tl.appendChild(el);
+  });
+  const worst=Math.min(g+trend*180,g);const col=worst<54?'var(--critical)':worst<70?'var(--high)':'var(--watch)';
+  document.getElementById('twin-risk-msg').innerHTML=`<div class="xai-box"><div class="xai-title">🧠 DIGITAL TWIN VERDICT</div><div class="xai-item"><div class="xai-dot"></div><div class="xai-text">If current trends continue with no intervention: minimum predicted glucose = <span class="xai-value" style="color:${col}">${Math.round(worst)} mg/dL at 3 hours</span></div></div>${trend<-0.5?`<div class="xai-item"><div class="xai-dot"></div><div class="xai-text">⚠️ If patient skips next meal: <span class="xai-value" style="color:var(--critical)">CRITICAL risk in ${Math.round((g-70)/Math.abs(trend||1))} minutes</span></div></div>`:''}${insulin>5?`<div class="xai-item"><div class="xai-dot"></div><div class="xai-text">💉 If insulin dose increases by 2 units: <span class="xai-value" style="color:var(--high)">Risk score rises by ~15 points</span></div></div>`:''}</div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// TREND CHARTS
+// ═══════════════════════════════════════════════════════════════
+function initTrendCharts(){setTimeout(drawTrendCharts,200);}
+function drawTrendCharts(){
+  const c1=document.getElementById('trend-canvas-1');const c2=document.getElementById('trend-canvas-2');
+  if(!c1||!c2)return;
+  const dpr=window.devicePixelRatio||1;
+  [c1,c2].forEach(c=>{c.width=c.offsetWidth*dpr||600;c.height=180*dpr;c.style.height='180px';c.getContext('2d').scale(dpr,dpr);});
+  // Glucose history (simulated)
+  const glucoseData=[125,118,105,112,98,88,75];
+  drawLineChart(c1,glucoseData,'#38bdf8',70,180,'Glucose (mg/dL)');
+  // Risk prediction
+  const riskData=[35,40,52,61,68,58,42];
+  drawLineChart(c2,riskData,'#a78bfa',0,100,'Risk Score');
+}
+function drawLineChart(canvas,data,color,yMin,yMax,label){
+  const ctx=canvas.getContext('2d');const W=canvas.offsetWidth,H=180;
+  ctx.clearRect(0,0,W,H);
+  const pad={l:40,r:20,t:20,b:10};const iW=W-pad.l-pad.r,iH=H-pad.t-pad.b;
+  // Grid
+  for(let i=0;i<=4;i++){const y=pad.t+i*(iH/4);ctx.strokeStyle='rgba(56,189,248,.06)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pad.l,y);ctx.lineTo(pad.l+iW,y);ctx.stroke();ctx.fillStyle='rgba(107,141,181,.5)';ctx.font=`9px DM Mono, monospace`;ctx.fillText(Math.round(yMax-i*(yMax-yMin)/4),0,y+3);}
+  // Area fill
+  const tx=i=>pad.l+i*(iW/(data.length-1));const ty=v=>pad.t+iH-(v-yMin)/(yMax-yMin)*iH;
+  const grd=ctx.createLinearGradient(0,pad.t,0,pad.t+iH);grd.addColorStop(0,color+'44');grd.addColorStop(1,color+'00');
+  ctx.beginPath();ctx.moveTo(tx(0),ty(data[0]));data.forEach((v,i)=>{if(i>0){const cp1x=tx(i-.5);const cp1y=ty(data[i-1]);const cp2x=tx(i-.5);const cp2y=ty(v);ctx.bezierCurveTo(cp1x,cp1y,cp2x,cp2y,tx(i),ty(v));}});
+  ctx.lineTo(tx(data.length-1),pad.t+iH);ctx.lineTo(tx(0),pad.t+iH);ctx.closePath();ctx.fillStyle=grd;ctx.fill();
+  // Line
+  ctx.beginPath();ctx.moveTo(tx(0),ty(data[0]));data.forEach((v,i)=>{if(i>0){const cp1x=tx(i-.5);const cp2x=tx(i-.5);ctx.bezierCurveTo(cp1x,ty(data[i-1]),cp2x,ty(v),tx(i),ty(v));}});
+  ctx.strokeStyle=color;ctx.lineWidth=2.5;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
+  // Dots
+  data.forEach((v,i)=>{const y=ty(v);const isCritical=(label.includes('Glucose')&&v<75)||(label.includes('Risk')&&v>60);ctx.beginPath();ctx.arc(tx(i),y,4,0,Math.PI*2);ctx.fillStyle=isCritical?'#dc2626':color;ctx.fill();ctx.strokeStyle=canvas.style.background||'#030712';ctx.lineWidth=1.5;ctx.stroke();});
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PATIENT DETAIL
+// ═══════════════════════════════════════════════════════════════
+function viewDetail(pid){
+  const p=patientHistory.find(x=>x.patient_id===pid);if(!p){alert('Patient not found');return;}
+  navigate('detail');
+  const dc=document.getElementById('detail-content');
+  const rl=(p.risk_level||'SAFE').toUpperCase();const[rbg,rc]=riskStyle(rl);const sc=p.analysis?.score_breakdown||{};
+  dc.innerHTML=`<div class="detail-header"><div class="detail-avatar">👤</div><div><div class="detail-name">${p.patient_name}</div><div class="detail-meta"><span class="detail-chip">ID: ${p.patient_id}</span><span class="detail-chip">Age: ${p.age||'—'}</span><span class="detail-chip">${(p.diabetes_type||'').replace('_',' ')}</span><span class="detail-chip rbadge ${rbg}" style="color:${rc}">${rl}</span><span class="detail-chip">Score: ${(p.risk_score||0).toFixed(0)}/100</span></div></div></div><div class="detail-grid"><div class="dc2"><div class="ct">Risk Score</div><div style="text-align:center;padding:12px"><div style="font-family:var(--fd);font-size:56px;font-weight:800;color:${rc}">${(p.risk_score||0).toFixed(0)}</div><div style="font-family:var(--fm);font-size:11px;color:var(--t3)">/100 · ${rl}</div><div style="font-size:12px;color:var(--t2);margin-top:12px;line-height:1.7">${sc.score_explanation||p.analysis?.clinical_summary||'—'}</div></div></div><div class="dc2"><div class="ct">Glucose Predictions</div><div class="pg"><div class="pc"><div class="pl">30 MIN</div><div class="pv" style="color:${PC(sc.predicted_glucose_30min)}">${sc.predicted_glucose_30min??'—'}</div><div class="pu">mg/dL</div></div><div class="pc"><div class="pl">60 MIN</div><div class="pv" style="color:${PC(sc.predicted_glucose_60min)}">${sc.predicted_glucose_60min??'—'}</div><div class="pu">mg/dL</div></div></div><div style="margin-top:10px;font-family:var(--fm);font-size:11px;padding:10px;background:rgba(255,255,255,.02);border-radius:6px">Trend: ${sc.glucose_trend?.replace(/_/g,' ')||'—'}<br>${sc.time_to_hypo_minutes!=null?`Time to hypo: <span style="color:var(--critical)">${sc.time_to_hypo_minutes===0?'NOW':Math.round(sc.time_to_hypo_minutes)+' min'}</span>`:'No hypo predicted'}</div></div><div class="dc2"><div class="ct">Clinical Notes</div><div style="font-size:12px;color:var(--t2);line-height:1.8">${p.analysis?.clinical_summary||'No clinical summary.'}</div>${p.analysis?.dawn_phenomenon_detected?'<div class="rtag" style="background:rgba(249,115,22,.1);color:var(--moderate);border:1px solid rgba(249,115,22,.2);margin-top:10px">🌅 Dawn Phenomenon</div>':''}${p.analysis?.somogyi_effect_detected?'<div class="rtag" style="background:rgba(249,115,22,.1);color:var(--moderate);border:1px solid rgba(249,115,22,.2);margin-top:6px">🔄 Somogyi Effect</div>':''}${p.analysis?.post_exercise_risk?'<div class="rtag" style="background:rgba(56,189,248,.1);color:var(--sky);border:1px solid rgba(56,189,248,.2);margin-top:6px">🏃 Post-Exercise Risk</div>':''}</div></div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// VOICE AI ASSISTANT
+// ═══════════════════════════════════════════════════════════════
+function toggleVA(){const p=document.getElementById('va-panel');p.classList.toggle('open');}
+function addVAMsg(text,type){
+  const msgs=document.getElementById('va-msgs');
+  const d=document.createElement('div');d.className=`va-msg ${type}`;d.textContent=text;
+  msgs.appendChild(d);msgs.scrollTop=msgs.scrollHeight;
+}
+async function sendVoiceQuery(){
+  const input=document.getElementById('va-input');const q=input.value.trim();if(!q)return;
+  addVAMsg(q,'user');input.value='';document.getElementById('va-status').textContent='AI THINKING…';
+  const context=patientHistory.length?`Patient data: ${JSON.stringify(patientHistory.slice(0,2).map(p=>({id:p.patient_id,name:p.patient_name,risk:p.risk_level,score:p.risk_score})))}. `:'No patients analysed yet. ';
+  try{
+    const response=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-20250514',max_tokens:1000,system:`You are a Jarvis-style AI health assistant for the Insception hypoglycaemia monitoring system. ${context}Give concise, direct clinical guidance. Be empathetic but precise. Keep answers under 3 sentences unless asked for detail.`,messages:[{role:'user',content:q}]})});
+    const data=await response.json();const reply=data.content?.[0]?.text||"I'm processing your request.";
+    addVAMsg(reply,'ai');document.getElementById('va-status').textContent='READY';
+    if('speechSynthesis' in window){const u=new SpeechSynthesisUtterance(reply);u.rate=1.05;u.pitch=1.1;window.speechSynthesis.speak(u);}
+  }catch(e){
+    const fallback=generateVAFallback(q);addVAMsg(fallback,'ai');document.getElementById('va-status').textContent='READY (OFFLINE MODE)';
+  }
+}
+function generateVAFallback(q){
+  const ql=q.toLowerCase();
+  if(ql.includes('how is')||ql.includes('status')){const crit=patientHistory.filter(p=>(p.risk_level||'').toUpperCase()==='CRITICAL');return crit.length?`🚨 ${crit.length} patient(s) in CRITICAL status. ${crit[0].patient_name} requires immediate attention.`:`All ${patientHistory.length} patients monitored. No critical alerts currently.`;}
+  if(ql.includes('glucose')||ql.includes('sugar')){return'Glucose monitoring is active. Check Analysis view for real-time predictions and trend data.';}
+  if(ql.includes('emergency')||ql.includes('critical')){return'Emergency protocol active. Critical patients have emergency contacts notified with location shared automatically.';}
+  if(ql.includes('schedule')||ql.includes('routine')){return'Today\'s adaptive schedule: 8AM breakfast, 10:30AM snack, 1PM lunch, 3PM walk, 5PM predicted-dip snack, 6PM medication, 8PM dinner.';}
+  return'I\'m your Insception health AI. Ask me about patient status, glucose trends, emergency alerts, or daily schedules.';
+}
+
+// ═══════════════════════════════════════════════════════════════
+// SMART REMINDER SYSTEM
+// ═══════════════════════════════════════════════════════════════
+let reminders = [];
+let remIdCounter = 1;
+
+const REM_URGENCY_META = {
+  routine:  { color: 'var(--sky)',      bg: 'rgba(56,189,248,.08)',  label: 'ROUTINE'  },
+  watch:    { color: 'var(--watch)',    bg: 'rgba(251,191,36,.08)', label: 'WATCH'    },
+  urgent:   { color: 'var(--moderate)',bg: 'rgba(249,115,22,.08)', label: 'URGENT'   },
+  critical: { color: 'var(--critical)',bg: 'rgba(220,38,38,.1)',   label: 'CRITICAL' },
+};
+
+function nowMinutes() {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+function timeToMinutes(hhmm) {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function minutesToHHMM(mins) {
+  const h = Math.floor(((mins % 1440) + 1440) % 1440 / 60);
+  const m = ((mins % 1440) + 1440) % 1440 % 60;
+  return `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+}
+
+function getRemStatus(rem) {
+  const now = nowMinutes();
+  const rt = timeToMinutes(rem.time);
+  const diff = rt - now; // minutes until due
+  if (rem.dismissed) return 'dismissed';
+  if (rem.snoozed && Date.now() < rem.snoozeUntil) return 'snoozed';
+  if (diff < -5) return 'overdue';
+  if (Math.abs(diff) <= 5) return 'due';
+  return 'upcoming';
+}
+
+function getRemDiffLabel(rem) {
+  const now = nowMinutes();
+  const rt = timeToMinutes(rem.time);
+  const diff = rt - now;
+  if (Math.abs(diff) <= 5) return '<span style="color:var(--critical);font-weight:700;">DUE NOW</span>';
+  if (diff < 0) return `<span style="color:var(--high);">Overdue ${Math.abs(diff)} min</span>`;
+  if (diff < 60) return `<span style="color:var(--watch);">In ${diff} min</span>`;
+  const h = Math.floor(diff/60), m = diff%60;
+  return `<span style="color:var(--t2);">In ${h}h${m?` ${m}m`:''}</span>`;
+}
+
+function renderReminders() {
+  const board = document.getElementById('rem-board');
+  if (!board) return;
+  const active = reminders.filter(r => !r.dismissed && !(r.snoozed && Date.now() < r.snoozeUntil));
+  const badge = document.getElementById('rem-count-badge');
+  if (badge) badge.textContent = `${active.length} active`;
+
+  if (!reminders.length) {
+    board.innerHTML = '<div style="text-align:center;padding:28px 0;font-family:var(--fm);font-size:11px;color:var(--t3);">No reminders yet. Add one or run an analysis.</div>';
+    return;
+  }
+
+  // Sort: due now → overdue → upcoming, then by time
+  const sorted = [...reminders].sort((a, b) => {
+    const order = { due: 0, overdue: 1, upcoming: 2, snoozed: 3, dismissed: 4 };
+    const sa = getRemStatus(a), sb = getRemStatus(b);
+    if (order[sa] !== order[sb]) return order[sa] - order[sb];
+    return timeToMinutes(a.time) - timeToMinutes(b.time);
+  });
+
+  board.innerHTML = '';
+  sorted.forEach(rem => {
+    const status = getRemStatus(rem);
+    if (status === 'dismissed') return;
+    const meta = REM_URGENCY_META[rem.urgency] || REM_URGENCY_META.routine;
+    const isDue = status === 'due';
+    const isOverdue = status === 'overdue';
+    const isSnoozed = status === 'snoozed';
+    const [icon, typeLabel] = rem.type.split(' ');
+
+    const el = document.createElement('div');
+    el.className = 'rem-item' + (isDue ? ' active-rem' : '');
+    el.style.setProperty('--rem-c', meta.color);
+    if (isOverdue) el.style.borderColor = 'rgba(220,38,38,.3)';
+    if (isSnoozed) el.style.opacity = '0.55';
+
+    el.innerHTML = `
+      <div class="rem-ico">${icon}</div>
+      <div class="rem-text">
+        <div class="rem-title" style="color:${isDue||isOverdue?meta.color:'var(--t1)'}">
+          ${rem.note || typeLabel}
+          ${isSnoozed ? '<span style="font-family:var(--fm);font-size:9px;background:rgba(255,255,255,.05);border-radius:4px;padding:1px 6px;margin-left:6px;color:var(--t3)">SNOOZED</span>' : ''}
+        </div>
+        <div class="rem-time" style="display:flex;align-items:center;gap:8px;margin-top:3px;">
+          <span style="font-family:var(--fm);font-size:11px;color:var(--t3);">${rem.time}${rem.patient ? ' · ' + rem.patient : ''}</span>
+          <span style="font-family:var(--fm);font-size:10px;padding:1px 6px;border-radius:4px;background:${meta.bg};color:${meta.color};border:1px solid ${meta.color}22;">${meta.label}</span>
+          <span style="font-family:var(--fm);font-size:10px;">${getRemDiffLabel(rem)}</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:5px;flex-shrink:0;">
+        ${!isSnoozed ? `<button title="Snooze 15 min" onclick="snoozeReminder(${rem.id})" class="rem-dismiss" style="font-size:12px;" onmouseover="this.style.borderColor='rgba(56,189,248,.4)';this.style.color='var(--sky)'" onmouseout="this.style.borderColor='var(--rim)';this.style.color='var(--t3)'">💤</button>` : ''}
+        <button title="Dismiss" onclick="dismissReminder(${rem.id})" class="rem-dismiss" onmouseover="this.style.borderColor='rgba(244,63,94,.4)';this.style.color='#fda4af'" onmouseout="this.style.borderColor='var(--rim)';this.style.color='var(--t3)'">✕</button>
+      </div>`;
+    board.appendChild(el);
+  });
+
+  if (!board.children.length) {
+    board.innerHTML = '<div style="text-align:center;padding:28px 0;font-family:var(--fm);font-size:11px;color:var(--t3);">All reminders dismissed.</div>';
+  }
+}
+
+function dismissReminder(id) {
+  const r = reminders.find(x => x.id === id);
+  if (r) r.dismissed = true;
+  renderReminders();
+}
+
+function snoozeReminder(id) {
+  const r = reminders.find(x => x.id === id);
+  if (r) { r.snoozed = true; r.snoozeUntil = Date.now() + 15 * 60 * 1000; }
+  renderReminders();
+}
+
+function addReminder(type, note, time, urgency = 'routine', patient = '', autoGenerated = false) {
+  // Avoid duplicate auto-generated reminders
+  if (autoGenerated && reminders.find(r => r.note === note && r.time === time && !r.dismissed)) return;
+  reminders.push({ id: remIdCounter++, type, note, time, urgency, patient, dismissed: false, snoozed: false, snoozeUntil: null, auto: autoGenerated });
+  renderReminders();
+}
+
+function openReminderModal() {
+  // Set default time to next round 30 mins
+  const now = new Date();
+  now.setMinutes(Math.ceil(now.getMinutes() / 30) * 30, 0, 0);
+  document.getElementById('rem-time').value = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  document.getElementById('rem-note').value = '';
+  document.getElementById('rem-patient').value = '';
+  document.getElementById('rem-type').value = '💉 Medication';
+  document.getElementById('rem-urgency').value = 'routine';
+  document.getElementById('rem-err').style.display = 'none';
+  const modal = document.getElementById('rem-modal');
+  modal.style.display = 'flex';
+}
+
+function closeReminderModal() {
+  document.getElementById('rem-modal').style.display = 'none';
+}
+
+function saveReminder() {
+  const type = document.getElementById('rem-type').value;
+  const note = document.getElementById('rem-note').value.trim();
+  const time = document.getElementById('rem-time').value;
+  const urgency = document.getElementById('rem-urgency').value;
+  const patient = document.getElementById('rem-patient').value.trim();
+  const err = document.getElementById('rem-err');
+  if (!time) { err.style.display = 'block'; err.textContent = 'Please set a time for the reminder.'; return; }
+  addReminder(type, note || type.split(' ').slice(1).join(' '), time, urgency, patient, false);
+  // Preview the reminder voice immediately
+  const previewRem = reminders[reminders.length - 1];
+  if (previewRem) {
+    const mins = timeToMinutes(time) - nowMinutes();
+    const eta = mins <= 0 ? 'right now' : mins < 60 ? `in ${mins} minutes` : `in ${Math.floor(mins/60)} hour${Math.floor(mins/60)>1?'s':''}`;
+    speakText(`Reminder set. ${buildVoiceScript(previewRem)} Scheduled for ${eta}.`, urgency);
+  }
+  closeReminderModal();
+}
+
+// Close modal on backdrop click
+document.getElementById('rem-modal').addEventListener('click', e => { if (e.target === e.currentTarget) closeReminderModal(); });
+
+// Auto-generate reminders from patient analysis results
+function generateSmartReminders(data) {
+  const name = data.patient_name || 'Patient';
+  const rl = (data.risk_level || 'SAFE').toUpperCase();
+  const sc = data.analysis?.score_breakdown || {};
+  const now = nowMinutes();
+
+  if (rl === 'CRITICAL' || rl === 'HIGH') {
+    const t = minutesToHHMM(now + 5);
+    addReminder('⚠️ Alert', `Emergency check — ${name}`, t, 'critical', name, true);
+  }
+  if (sc.time_to_hypo_minutes != null && sc.time_to_hypo_minutes > 0 && sc.time_to_hypo_minutes <= 60) {
+    const t = minutesToHHMM(now + Math.max(5, sc.time_to_hypo_minutes - 10));
+    addReminder('🩸 Glucose Check', `Re-check glucose — ${name}`, t, 'urgent', name, true);
+    const snackT = minutesToHHMM(now + Math.max(3, Math.round(sc.time_to_hypo_minutes / 2)));
+    addReminder('🥜 Snack', `Give 15g fast carbs — ${name}`, snackT, 'urgent', name, true);
+  }
+  if (data.analysis?.post_exercise_risk) {
+    const t = minutesToHHMM(now + 30);
+    addReminder('🥜 Snack', `Post-exercise snack — ${name}`, t, 'watch', name, true);
+  }
+  if (data.analysis?.somogyi_effect_detected) {
+    const t = minutesToHHMM(now + 120);
+    addReminder('🩸 Glucose Check', `Somogyi rebound check — ${name}`, t, 'watch', name, true);
+  }
+  if (data.analysis?.dawn_phenomenon_detected) {
+    addReminder('💉 Medication', `Dawn phenomenon — review insulin — ${name}`, '07:00', 'watch', name, true);
+  }
+  // Routine medication reminder every analysis
+  if (data.medications?.insulin_type || sc.total_risk_score > 30) {
+    const t = minutesToHHMM(now + 360); // +6h
+    addReminder('💉 Medication', `Evening medication check — ${name}`, t.slice(0,5), 'routine', name, true);
+  }
+}
+
+// Seed default reminders on connect
+function seedDefaultReminders() {
+  const now = nowMinutes();
+  addReminder('🩸 Glucose Check', 'Morning fasting glucose reading', minutesToHHMM(now + 480), 'routine', '', true);
+  addReminder('💉 Medication', 'Evening insulin dose', minutesToHHMM(now + 600), 'routine', '', true);
+  addReminder('🍽️ Meal', 'Lunch — low GI meal recommended', minutesToHHMM(now + 180), 'routine', '', true);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// AI VOICE REMINDER ENGINE
+// ═══════════════════════════════════════════════════════════════
+const spokenReminders = new Set();   // tracks IDs already announced
+const voiceQueue = [];               // sequential speech queue
+let isSpeaking = false;
+
+function getBestVoice() {
+  const voices = window.speechSynthesis.getVoices();
+  // Prefer a natural-sounding English voice
+  const preferred = ['Google UK English Female','Google US English','Microsoft Zira','Samantha','Karen','Moira','Victoria','Fiona'];
+  for (const name of preferred) {
+    const v = voices.find(v => v.name === name);
+    if (v) return v;
+  }
+  return voices.find(v => v.lang.startsWith('en')) || voices[0] || null;
+}
+
+function speakText(text, urgency = 'routine') {
+  if (!('speechSynthesis' in window)) return;
+  voiceQueue.push({ text, urgency });
+  if (!isSpeaking) drainVoiceQueue();
+}
+
+function drainVoiceQueue() {
+  if (!voiceQueue.length) { isSpeaking = false; return; }
+  isSpeaking = true;
+  const { text, urgency } = voiceQueue.shift();
+  const utter = new SpeechSynthesisUtterance(text);
+  const voice = getBestVoice();
+  if (voice) utter.voice = voice;
+
+  // Tune voice characteristics per urgency
+  switch (urgency) {
+    case 'critical': utter.rate = 1.15; utter.pitch = 1.3; utter.volume = 1.0; break;
+    case 'urgent':   utter.rate = 1.10; utter.pitch = 1.2; utter.volume = 1.0; break;
+    case 'watch':    utter.rate = 1.00; utter.pitch = 1.1; utter.volume = 0.9; break;
+    default:         utter.rate = 0.95; utter.pitch = 1.0; utter.volume = 0.85; break;
+  }
+
+  utter.onend = () => {
+    setTimeout(drainVoiceQueue, 400); // brief pause between messages
+  };
+  utter.onerror = () => { isSpeaking = false; drainVoiceQueue(); };
+  window.speechSynthesis.speak(utter);
+}
+
+function buildVoiceScript(rem) {
+  const typeLabel = rem.type.split(' ').slice(1).join(' ') || rem.type;
+  const patient = rem.patient ? ` for ${rem.patient}` : '';
+  const note = rem.note && rem.note !== typeLabel ? `. ${rem.note}` : '';
+  const now = nowMinutes();
+  const rt = timeToMinutes(rem.time);
+  const diff = rt - now;
+
+  switch (rem.urgency) {
+    case 'critical':
+      return `Critical health alert${patient}! ${typeLabel}${note}. Immediate action required right now.`;
+    case 'urgent':
+      return diff <= 0
+        ? `Urgent reminder${patient}. ${typeLabel} is overdue${note}. Please act now.`
+        : `Urgent reminder${patient}. ${typeLabel} is due in ${diff} minutes${note}.`;
+    case 'watch':
+      return `Health reminder${patient}. ${typeLabel} coming up${note}.`;
+    default:
+      return `Insception reminder${patient}. Time for your ${typeLabel}${note}.`;
+  }
+}
+
+function checkAndAnnounceReminders() {
+  if (!('speechSynthesis' in window)) return;
+  if (document.getElementById('app').style.display === 'none') return;
+
+  const now = nowMinutes();
+  reminders.forEach(rem => {
+    if (rem.dismissed) return;
+    if (rem.snoozed && Date.now() < rem.snoozeUntil) return;
+
+    const rt = timeToMinutes(rem.time);
+    const diff = rt - now;
+    const key = `${rem.id}-${Math.floor(now / 5)}`; // announce at most once per 5-min window
+
+    // Announce: critical = within 2 min, urgent = within 5 min, others = exact due time
+    const shouldSpeak =
+      (rem.urgency === 'critical' && diff >= -2 && diff <= 2) ||
+      (rem.urgency === 'urgent'   && diff >= -1 && diff <= 5) ||
+      (rem.urgency === 'watch'    && diff >= 0  && diff <= 1) ||
+      (rem.urgency === 'routine'  && diff === 0);
+
+    if (shouldSpeak && !spokenReminders.has(key)) {
+      spokenReminders.add(key);
+      speakText(buildVoiceScript(rem), rem.urgency);
+    }
+  });
+}
+
+// Show a subtle toast notification when a reminder fires
+function showReminderToast(rem) {
+  const meta = REM_URGENCY_META[rem.urgency] || REM_URGENCY_META.routine;
+  const toast = document.createElement('div');
+  toast.style.cssText = `position:fixed;bottom:90px;right:28px;z-index:9997;max-width:300px;padding:14px 18px;background:var(--card);border:1px solid ${meta.color};border-radius:8px;box-shadow:0 0 24px rgba(0,0,0,.6),0 0 12px ${meta.color}22;font-family:var(--fm);font-size:12px;color:var(--t1);display:flex;gap:10px;align-items:flex-start;animation:fadeUp .4s cubic-bezier(.16,1,.3,1);`;
+  toast.innerHTML = `<span style="font-size:18px;flex-shrink:0">${rem.type.split(' ')[0]}</span><div><div style="font-weight:700;color:${meta.color};margin-bottom:2px;">${meta.label} REMINDER</div><div style="color:var(--t2);font-size:11px;line-height:1.5">${rem.note || rem.type.split(' ').slice(1).join(' ')}${rem.patient ? ' · '+rem.patient : ''}</div></div><button onclick="this.parentElement.remove()" style="flex-shrink:0;background:transparent;border:none;color:var(--t3);cursor:pointer;font-size:14px;padding:0;margin-left:4px;">✕</button>`;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.style.opacity = '0', 5000);
+  setTimeout(() => toast.remove(), 5400);
+}
+
+// Hook toast into reminder check
+const _origCheck = checkAndAnnounceReminders;
+function checkAndAnnounceWithToast() {
+  const now = nowMinutes();
+  reminders.forEach(rem => {
+    if (rem.dismissed) return;
+    if (rem.snoozed && Date.now() < rem.snoozeUntil) return;
+    const rt = timeToMinutes(rem.time);
+    const diff = rt - now;
+    const toastKey = `toast-${rem.id}-${Math.floor(now / 5)}`;
+    if (Math.abs(diff) <= 1 && !spokenReminders.has(toastKey)) {
+      spokenReminders.add(toastKey);
+      showReminderToast(rem);
+    }
+  });
+  _origCheck();
+}
+
+// Load voices async (Chrome requires this)
+if ('speechSynthesis' in window) {
+  window.speechSynthesis.onvoiceschanged = () => {};
+}
+
+// Check every 30s for due reminders + refresh display every 60s
+setInterval(() => {
+  if (document.getElementById('app').style.display !== 'none') {
+    renderReminders();
+    checkAndAnnounceWithToast();
+  }
+}, 30000);
+
+// Mute toggle
+let voiceMuted = false;
+function toggleReminderVoice() {
+  voiceMuted = !voiceMuted;
+  const btn = document.getElementById('rem-mute-btn');
+  if (voiceMuted) {
+    btn.textContent = '🔇';
+    btn.style.color = 'var(--t3)';
+    btn.style.background = 'rgba(255,255,255,.04)';
+    btn.title = 'Voice muted — click to unmute';
+    window.speechSynthesis.cancel();
+  } else {
+    btn.textContent = '🔊';
+    btn.style.color = 'var(--mint)';
+    btn.style.background = 'rgba(52,211,153,.08)';
+    btn.title = 'Voice on — click to mute';
+    speakText('Voice reminders are now active. I will announce your health reminders aloud.', 'routine');
+  }
+}
+
+// Wrap speakText to respect mute
+const _origSpeak = speakText;
+function speakText(text, urgency = 'routine') {
+  if (voiceMuted) return;
+  voiceQueue.push({ text, urgency });
+  if (!isSpeaking) drainVoiceQueue();
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CUBE TOGGLE
+// ═══════════════════════════════════════════════════════════════
+function toggleCube(){cubeVisible=!cubeVisible;const cw=document.getElementById('cube-widget');if(cubeVisible){cw.style.right='28px';}else{cw.style.right='-200px';}}
+
+// ═══════════════════════════════════════════════════════════════
+// KEYBOARD SHORTCUTS
+// ═══════════════════════════════════════════════════════════════
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeAlerts();document.getElementById('va-panel').classList.remove('open');}if(e.key==='Enter'&&document.getElementById('api-url')===document.activeElement)connectApp();});
+
+// Init trend charts when tab becomes visible
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)drawTrendCharts();});
+</script>
+</body>
+</html>
